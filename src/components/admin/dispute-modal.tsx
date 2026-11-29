@@ -1,9 +1,11 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useEffect, useState, useTransition } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { useToast } from "@/components/ui/use-toast";
 import { formatCurrency } from "@/lib/utils";
 import {
   AlertTriangle,
@@ -21,15 +23,25 @@ interface DisputeModalProps {
 }
 
 export function DisputeModal({ booking, onClose }: DisputeModalProps) {
+  const { toast } = useToast();
   const [action, setAction] = useState<"REFUND" | "CANCEL" | "RESOLVE">("REFUND");
   const [notes, setNotes] = useState("");
+  const [confirmOpen, setConfirmOpen] = useState(false);
   const [isPending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
 
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    setError(null);
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && !isPending && !confirmOpen) {
+        onClose();
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [isPending, confirmOpen, onClose]);
 
+  const executeResolution = () => {
+    setError(null);
     startTransition(async () => {
       const formData = new FormData();
       formData.set("bookingId", booking.id);
@@ -37,7 +49,13 @@ export function DisputeModal({ booking, onClose }: DisputeModalProps) {
       formData.set("notes", notes || `Resolved via admin action: ${action}`);
 
       const res = await resolveBookingDisputeAction(formData);
+      setConfirmOpen(false);
       if (res.success) {
+        toast({
+          variant: "success",
+          title: `Dispute Action Applied (${action})`,
+          description: `Booking #${booking.bookingNumber} updated successfully.`,
+        });
         onClose();
       } else {
         setError(res.error || "Failed to process dispute resolution.");
@@ -45,19 +63,46 @@ export function DisputeModal({ booking, onClose }: DisputeModalProps) {
     });
   };
 
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    setError(null);
+
+    if (action === "REFUND" || action === "CANCEL") {
+      setConfirmOpen(true);
+      return;
+    }
+
+    executeResolution();
+  };
+
   return (
-    <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div
+      className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="dispute-modal-title"
+      onClick={(e) => {
+        if (e.target === e.currentTarget && !isPending && !confirmOpen) {
+          onClose();
+        }
+      }}
+    >
       <div className="bg-card border rounded-2xl max-w-lg w-full p-6 shadow-2xl space-y-4">
         <div className="flex items-center justify-between border-b pb-3">
           <div className="flex items-center gap-2">
             <AlertTriangle className="w-5 h-5 text-amber-500" />
-            <h3 className="font-bold text-base">Booking Dispute & Refund Resolution</h3>
+            <h3 id="dispute-modal-title" className="font-bold text-base">
+              Booking Dispute & Refund Resolution
+            </h3>
           </div>
           <Button
+            type="button"
             variant="ghost"
             size="sm"
             onClick={onClose}
-            className="h-7 w-7 p-0 rounded-full"
+            disabled={isPending}
+            aria-label="Close dispute modal"
+            className="h-9 w-9 p-0 rounded-full"
           >
             ✕
           </Button>
@@ -177,6 +222,26 @@ export function DisputeModal({ booking, onClose }: DisputeModalProps) {
           </div>
         </form>
       </div>
+
+      <ConfirmDialog
+        open={confirmOpen}
+        onOpenChange={setConfirmOpen}
+        title={
+          action === "REFUND"
+            ? `Issue Full Refund for #${booking.bookingNumber}?`
+            : `Cancel Booking #${booking.bookingNumber}?`
+        }
+        description={
+          action === "REFUND"
+            ? `This will initiate a refund of ${formatCurrency(booking.totalAmount)} and cancel the booking. This financial action cannot be undone.`
+            : "This will mark the booking as administratively cancelled and notify both customer and partner."
+        }
+        confirmLabel={action === "REFUND" ? "Confirm Full Refund" : "Confirm Cancel"}
+        cancelLabel="Go Back"
+        variant={action === "REFUND" ? "destructive" : "warning"}
+        isPending={isPending}
+        onConfirm={executeResolution}
+      />
     </div>
   );
 }

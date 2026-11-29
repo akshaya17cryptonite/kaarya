@@ -274,6 +274,7 @@ export function HomeSearch() {
                 if (query.trim()) setIsOpen(true);
               }}
               onKeyDown={handleKeyDown}
+              aria-label="Search home services"
               placeholder="Search tap repair, switchboard fix, deep cleaning..."
               className="w-full bg-transparent border-none outline-none text-foreground placeholder:text-muted-foreground text-sm py-1.5"
             />
@@ -284,7 +285,8 @@ export function HomeSearch() {
                   setQuery("");
                   setIsOpen(false);
                 }}
-                className="text-muted-foreground hover:text-foreground p-1 rounded-full"
+                aria-label="Clear search"
+                className="text-muted-foreground hover:text-foreground p-1.5 rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 title="Clear search"
               >
                 <X className="w-4 h-4" />

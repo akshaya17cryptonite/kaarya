@@ -6,13 +6,16 @@ import { getReviewForBooking } from "@/modules/reviews/service";
 import { getBookingMessages } from "@/modules/chat/service";
 import { getSupportTicketsForBooking } from "@/modules/support/service";
 import { formatCurrency, formatDate } from "@/lib/utils";
-import { cancelBookingAction, confirmOnlinePaymentAction } from "@/modules/bookings/actions";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { BookingReviewCard } from "@/components/reviews/booking-review-card";
 import { BookingChat } from "@/components/chat/booking-chat";
 import { BookingSupportCard } from "@/components/customer/report-issue-dialog";
+import {
+  CancelBookingControl,
+  PayOnlineEscrowButton,
+} from "@/components/customer/booking-action-controls";
 import {
   CheckCircle2,
   Clock,
@@ -263,20 +266,17 @@ export default async function BookingStatusPage({ params }: BookingStatusPagePro
 
             {/* Cancel Action */}
             {!isCancelled && booking.status !== "COMPLETED" && (
-              <Card className="p-5 flex items-center justify-between border-destructive/20 bg-destructive/5">
+              <Card className="p-5 flex flex-wrap items-center justify-between gap-3 border-destructive/20 bg-destructive/5">
                 <div>
                   <h4 className="text-xs font-bold text-destructive">Need to reschedule or cancel?</h4>
                   <p className="text-[11px] text-muted-foreground">
                     Free cancellation up to 2 hours before the scheduled slot.
                   </p>
                 </div>
-                <form action={cancelBookingAction}>
-                  <input type="hidden" name="bookingId" value={booking.id} />
-                  <input type="hidden" name="reason" value="Customer cancelled before slot" />
-                  <Button variant="outline" size="sm" className="text-xs text-destructive hover:bg-destructive/10">
-                    Cancel Booking
-                  </Button>
-                </form>
+                <CancelBookingControl
+                  bookingId={booking.id}
+                  bookingNumber={booking.bookingNumber}
+                />
               </Card>
             )}
           </div>
@@ -317,12 +317,10 @@ export default async function BookingStatusPage({ params }: BookingStatusPagePro
                   <p className="text-[11px] text-muted-foreground">
                     Complete your payment now via UPI, Cards, or Netbanking. Held in escrow until service completion.
                   </p>
-                  <form action={confirmOnlinePaymentAction}>
-                    <input type="hidden" name="bookingId" value={booking.id} />
-                    <Button size="sm" className="w-full text-xs font-bold gap-1 mt-1">
-                      <span>Pay {formatCurrency(booking.totalAmount)} Now</span>
-                    </Button>
-                  </form>
+                  <PayOnlineEscrowButton
+                    bookingId={booking.id}
+                    amountLabel={formatCurrency(booking.totalAmount)}
+                  />
                 </div>
               )}
 

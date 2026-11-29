@@ -1,9 +1,11 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useEffect, useState, useTransition } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { useToast } from "@/components/ui/use-toast";
 import {
   MapPin,
   Plus,
@@ -26,6 +28,7 @@ interface AddressDialogProps {
 }
 
 export function AddAddressButton({ onSuccess }: AddressDialogProps) {
+  const { toast } = useToast();
   const [isOpen, setIsOpen] = useState(false);
   const [label, setLabel] = useState("Home");
   const [streetAddress, setStreetAddress] = useState("");
@@ -34,6 +37,15 @@ export function AddAddressButton({ onSuccess }: AddressDialogProps) {
   const [isDefault, setIsDefault] = useState(false);
   const [isPending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && !isPending) setIsOpen(false);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [isOpen, isPending]);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -54,6 +66,11 @@ export function AddAddressButton({ onSuccess }: AddressDialogProps) {
         setIsOpen(false);
         setStreetAddress("");
         setLandmark("");
+        toast({
+          variant: "success",
+          title: "Address Saved",
+          description: `${label} address is ready for 1-click checkout.`,
+        });
         onSuccess?.();
       } else {
         setError(res.error || "Failed to save address. Please try again.");
@@ -74,17 +91,29 @@ export function AddAddressButton({ onSuccess }: AddressDialogProps) {
       </Button>
 
       {isOpen && (
-        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
+        <div
+          className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="add-address-title"
+          onClick={(e) => {
+            if (e.target === e.currentTarget && !isPending) setIsOpen(false);
+          }}
+        >
           <div className="bg-card border rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-4 animate-in fade-in-50 zoom-in-95">
             <div className="flex items-center justify-between border-b pb-3">
               <div className="flex items-center gap-2">
                 <MapPin className="w-5 h-5 text-primary" />
-                <h3 className="font-bold text-base text-foreground">Add Noida Service Address</h3>
+                <h3 id="add-address-title" className="font-bold text-base text-foreground">
+                  Add Noida Service Address
+                </h3>
               </div>
               <button
                 type="button"
                 onClick={() => setIsOpen(false)}
-                className="text-muted-foreground hover:text-foreground p-1 rounded-full"
+                disabled={isPending}
+                aria-label="Close address dialog"
+                className="text-muted-foreground hover:text-foreground p-1.5 rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -222,49 +251,86 @@ export function AddressActions({
   addressId: string;
   isDefault: boolean;
 }) {
+  const { toast } = useToast();
+  const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
   const [isPending, startTransition] = useTransition();
 
   const handleSetDefault = () => {
     startTransition(async () => {
       const formData = new FormData();
       formData.set("addressId", addressId);
-      await setDefaultAddressAction(formData);
+      const res = await setDefaultAddressAction(formData);
+      if (res.success) {
+        toast({
+          variant: "success",
+          title: "Default Address Updated",
+          description: "This location will pre-fill at checkout.",
+        });
+      }
     });
   };
 
-  const handleDelete = () => {
-    if (!window.confirm("Are you sure you want to delete this saved address?")) return;
+  const handleConfirmDelete = () => {
     startTransition(async () => {
       const formData = new FormData();
       formData.set("addressId", addressId);
-      await deleteAddressAction(formData);
+      const res = await deleteAddressAction(formData);
+      setConfirmDeleteOpen(false);
+      if (res.success) {
+        toast({
+          variant: "success",
+          title: "Saved Address Deleted",
+          description: "Address removed from your account.",
+        });
+      } else {
+        toast({
+          variant: "destructive",
+          title: "Could Not Delete Address",
+          description: res.error || "Please try again.",
+        });
+      }
     });
   };
 
   return (
-    <div className="flex items-center gap-2 pt-1">
-      {!isDefault && (
+    <>
+      <div className="flex items-center gap-2 pt-1">
+        {!isDefault && (
+          <button
+            type="button"
+            onClick={handleSetDefault}
+            disabled={isPending}
+            className="text-[11px] text-primary hover:underline flex items-center gap-1 font-medium disabled:opacity-50 py-1 px-1 rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            <Check className="w-3 h-3" />
+            <span>Set Default</span>
+          </button>
+        )}
+
         <button
           type="button"
-          onClick={handleSetDefault}
+          onClick={() => setConfirmDeleteOpen(true)}
           disabled={isPending}
-          className="text-[11px] text-primary hover:underline flex items-center gap-1 font-medium disabled:opacity-50"
+          aria-label="Delete saved address"
+          className="text-[11px] text-muted-foreground hover:text-destructive flex items-center gap-1 ml-auto disabled:opacity-50 py-1 px-1 rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          title="Delete Address"
         >
-          <Check className="w-3 h-3" />
-          <span>Set Default</span>
+          <Trash2 className="w-3 h-3" />
+          <span>Delete</span>
         </button>
-      )}
+      </div>
 
-      <button
-        type="button"
-        onClick={handleDelete}
-        disabled={isPending}
-        className="text-[11px] text-muted-foreground hover:text-destructive flex items-center gap-1 ml-auto disabled:opacity-50"
-        title="Delete Address"
-      >
-        <Trash2 className="w-3 h-3" />
-        <span>Delete</span>
-      </button>
-    </div>
+      <ConfirmDialog
+        open={confirmDeleteOpen}
+        onOpenChange={setConfirmDeleteOpen}
+        title="Delete Saved Address?"
+        description="This address will be removed from your saved Noida locations. Existing booking history using it remains intact."
+        confirmLabel="Delete Address"
+        cancelLabel="Keep Address"
+        variant="destructive"
+        isPending={isPending}
+        onConfirm={handleConfirmDelete}
+      />
+    </>
   );
 }

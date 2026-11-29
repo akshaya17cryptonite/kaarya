@@ -1,11 +1,12 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useEffect, useState, useTransition } from "react";
 import { ProviderVerificationStatus } from "@prisma/client";
 import { type AdminProviderDetail } from "@/modules/admin/service";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { useToast } from "@/components/ui/use-toast";
 import {
   ShieldCheck,
   CheckCircle,
@@ -26,6 +27,7 @@ interface VerificationCardProps {
 }
 
 export function VerificationCard({ provider }: VerificationCardProps) {
+  const { toast } = useToast();
   const [isPending, startTransition] = useTransition();
   const [showRejectForm, setShowRejectForm] = useState(false);
   const [rejectReason, setRejectReason] = useState("");
@@ -34,6 +36,15 @@ export function VerificationCard({ provider }: VerificationCardProps) {
 
   const isVerified = provider.verificationStatus === "VERIFIED";
   const isRejected = provider.verificationStatus === "REJECTED";
+
+  useEffect(() => {
+    if (!inspectDoc) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setInspectDoc(null);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [inspectDoc]);
 
   const handleVerify = (status: ProviderVerificationStatus, reason?: string) => {
     setError(null);
@@ -50,6 +61,16 @@ export function VerificationCard({ provider }: VerificationCardProps) {
         setError(res.error || "Failed to update verification status.");
       } else {
         setShowRejectForm(false);
+        toast({
+          variant: status === ProviderVerificationStatus.REJECTED ? "destructive" : "success",
+          title:
+            status === ProviderVerificationStatus.VERIFIED
+              ? "Partner Verified"
+              : status === ProviderVerificationStatus.REJECTED
+              ? "Application Rejected"
+              : "Status Reset to Pending",
+          description: `${provider.name} KYC status updated to ${status}.`,
+        });
       }
     });
   };
@@ -279,20 +300,30 @@ export function VerificationCard({ provider }: VerificationCardProps) {
 
       {/* Document Inspector Modal */}
       {inspectDoc && (
-        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
+        <div
+          className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="kyc-inspector-title"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setInspectDoc(null);
+          }}
+        >
           <div className="bg-card border rounded-2xl max-w-lg w-full p-6 shadow-2xl space-y-4">
             <div className="flex items-center justify-between border-b pb-3">
               <div className="flex items-center gap-2">
                 <FileText className="w-5 h-5 text-primary" />
-                <h3 className="font-bold text-base">
+                <h3 id="kyc-inspector-title" className="font-bold text-base">
                   {inspectDoc.documentType} Document Inspection
                 </h3>
               </div>
               <Button
+                type="button"
                 variant="ghost"
                 size="sm"
                 onClick={() => setInspectDoc(null)}
-                className="h-7 w-7 p-0 rounded-full"
+                aria-label="Close document inspector"
+                className="h-9 w-9 p-0 rounded-full"
               >
                 ✕
               </Button>

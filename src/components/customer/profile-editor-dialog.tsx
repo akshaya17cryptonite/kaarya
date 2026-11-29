@@ -1,9 +1,10 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useEffect, useState, useTransition } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { useToast } from "@/components/ui/use-toast";
 import { Edit3, User, Mail, Loader2, X, CheckCircle2 } from "lucide-react";
 import { updateCustomerProfileAction } from "@/modules/users/actions";
 
@@ -18,12 +19,22 @@ export function ProfileEditorDialog({
   initialEmail,
   phone,
 }: ProfileEditorDialogProps) {
+  const { toast } = useToast();
   const [isOpen, setIsOpen] = useState(false);
   const [name, setName] = useState(initialName);
   const [email, setEmail] = useState(initialEmail || "");
   const [isPending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState(false);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && !isPending) setIsOpen(false);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [isOpen, isPending]);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -38,10 +49,15 @@ export function ProfileEditorDialog({
       const res = await updateCustomerProfileAction(formData);
       if (res.success) {
         setSuccess(true);
+        toast({
+          variant: "success",
+          title: "Profile Updated",
+          description: "Your account profile changes are saved.",
+        });
         setTimeout(() => {
           setIsOpen(false);
           setSuccess(false);
-        }, 1200);
+        }, 900);
       } else {
         setError(res.error || "Failed to update profile.");
       }
@@ -61,17 +77,29 @@ export function ProfileEditorDialog({
       </Button>
 
       {isOpen && (
-        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
+        <div
+          className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="profile-editor-title"
+          onClick={(e) => {
+            if (e.target === e.currentTarget && !isPending) setIsOpen(false);
+          }}
+        >
           <div className="bg-card border rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-4 animate-in fade-in-50 zoom-in-95">
             <div className="flex items-center justify-between border-b pb-3">
               <div className="flex items-center gap-2">
                 <User className="w-5 h-5 text-primary" />
-                <h3 className="font-bold text-base text-foreground">Edit Account Profile</h3>
+                <h3 id="profile-editor-title" className="font-bold text-base text-foreground">
+                  Edit Account Profile
+                </h3>
               </div>
               <button
                 type="button"
                 onClick={() => setIsOpen(false)}
-                className="text-muted-foreground hover:text-foreground p-1 rounded-full"
+                disabled={isPending}
+                aria-label="Close profile editor"
+                className="text-muted-foreground hover:text-foreground p-1.5 rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
                 <X className="w-4 h-4" />
               </button>

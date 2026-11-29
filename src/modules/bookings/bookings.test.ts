@@ -2,6 +2,7 @@ import { describe, it, expect } from "vitest";
 import { generateBookingNumber } from "./service";
 import { verifyRazorpaySignature } from "@/modules/payments/service";
 import { calculateMarketplaceSplit } from "@/modules/payments";
+import { CheckoutBookingSchema, extractFieldErrors } from "./validation";
 
 describe("Customer Booking Flow Unit Tests", () => {
   describe("generateBookingNumber", () => {
@@ -39,6 +40,47 @@ describe("Customer Booking Flow Unit Tests", () => {
         signature: "test_sig",
       });
       expect(isValid).toBe(true);
+    });
+  });
+
+  describe("Checkout Form Schema Validation", () => {
+    it("accepts valid checkout payloads including 10-digit phones and 6-digit PINs", () => {
+      const parsed = CheckoutBookingSchema.safeParse({
+        serviceId: "cat_plumbing_s_0",
+        providerId: "p1",
+        scheduledDate: "2026-12-01",
+        timeSlot: "09:00 AM - 11:00 AM",
+        customerName: "Rohit Mehta",
+        customerPhone: "+91 9811122233",
+        streetAddress: "Flat 402, Stellar Park, Sector 62",
+        landmark: "Near Fortis Hospital",
+        postalCode: "201309",
+        paymentMethod: "ONLINE",
+      });
+      expect(parsed.success).toBe(true);
+    });
+
+    it("rejects invalid phone numbers, short addresses, and malformed PIN codes with field errors", () => {
+      const parsed = CheckoutBookingSchema.safeParse({
+        serviceId: "cat_plumbing_s_0",
+        providerId: "p1",
+        scheduledDate: "2026-12-01",
+        timeSlot: "09:00 AM - 11:00 AM",
+        customerName: "R",
+        customerPhone: "12345",
+        streetAddress: "Noida",
+        postalCode: "123",
+        paymentMethod: "ONLINE",
+      });
+
+      expect(parsed.success).toBe(false);
+      if (!parsed.success) {
+        const errors = extractFieldErrors(parsed.error);
+        expect(errors.customerName).toBeDefined();
+        expect(errors.customerPhone).toBeDefined();
+        expect(errors.streetAddress).toBeDefined();
+        expect(errors.postalCode).toBeDefined();
+      }
     });
   });
 });
