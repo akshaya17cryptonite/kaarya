@@ -53,12 +53,17 @@ export default async function ServiceCategoryPage({ params, searchParams }: Serv
   const cityName = params.city.charAt(0).toUpperCase() + params.city.slice(1);
   const radiusKm = searchParams.radius ? parseFloat(searchParams.radius) : 25;
   const minRating = searchParams.rating ? parseFloat(searchParams.rating) : 0;
+  const sortBy =
+    searchParams.sort === "rating" || searchParams.sort === "experience"
+      ? searchParams.sort
+      : "distance";
 
   // Retrieve nearby verified providers
   const providers = await getFilteredProviders({
     categorySlug: params.category,
     radiusKm,
     minRating,
+    sortBy,
   });
 
   return (

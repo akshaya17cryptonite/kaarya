@@ -3,6 +3,7 @@ import { siteConfig } from "@/config/site";
 import { getSession } from "@/modules/auth/service";
 import { getUserNotifications } from "@/modules/notifications/service";
 import { NotificationsPopover } from "@/components/notifications/notifications-popover";
+import { MobileNav } from "@/components/common/mobile-nav";
 import { signOutAction, loginWithMockAccountAction } from "@/modules/auth/actions";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -11,6 +12,7 @@ import {
   Wrench,
   Zap,
   Sparkles,
+  LayoutGrid,
   User,
   LogOut,
   ShieldCheck,
@@ -28,12 +30,12 @@ export async function Navbar() {
     <header className="sticky top-0 z-50 w-full border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
       {/* Dev Quick-Switch Banner */}
       {process.env.ENABLE_MOCK_DRIVERS === "true" && (
-        <div className="bg-amber-500/10 border-b border-amber-500/20 px-4 py-1.5 text-xs text-amber-800 dark:text-amber-300 flex items-center justify-between">
+        <div className="bg-amber-500/10 border-b border-amber-500/20 px-4 py-1.5 text-xs text-amber-800 dark:text-amber-300 flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-1.5 font-medium">
             <span className="inline-block w-2 h-2 rounded-full bg-amber-500 animate-pulse" />
             <span>Dev Fast-Switch Role:</span>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
             <form action={loginWithMockAccountAction.bind(null, "CUSTOMER")}>
               <button
                 type="submit"
@@ -99,6 +101,13 @@ export async function Navbar() {
         {/* Categories Quick Nav */}
         <nav className="hidden md:flex items-center gap-5 text-sm font-medium">
           <Link
+            href="/services"
+            className="flex items-center gap-1.5 text-muted-foreground hover:text-foreground transition-colors"
+          >
+            <LayoutGrid className="w-4 h-4 text-primary" />
+            <span>All Services</span>
+          </Link>
+          <Link
             href="/services/plumber/noida"
             className="flex items-center gap-1.5 text-muted-foreground hover:text-foreground transition-colors"
           >
@@ -122,12 +131,12 @@ export async function Navbar() {
         </nav>
 
         {/* Right CTA / Auth Status */}
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-2 sm:gap-3">
           {session ? (
-            <div className="flex items-center gap-3">
+            <div className="flex items-center gap-2 sm:gap-3">
               {/* Role-specific dashboard button */}
               {session.role === "ADMIN" && (
-                <Link href="/admin">
+                <Link href="/admin" className="hidden md:inline-flex">
                   <Button variant="outline" size="sm" className="gap-1.5 border-primary/40 text-primary">
                     <SlidersHorizontal className="w-3.5 h-3.5" />
                     <span>Admin Panel</span>
@@ -136,7 +145,7 @@ export async function Navbar() {
               )}
 
               {session.role === "PROVIDER" && (
-                <Link href="/provider">
+                <Link href="/provider" className="hidden md:inline-flex">
                   <Button variant="outline" size="sm" className="gap-1.5 border-emerald-500/40 text-emerald-700 dark:text-emerald-300">
                     <Briefcase className="w-3.5 h-3.5" />
                     <span>Jobs Dashboard</span>
@@ -145,7 +154,7 @@ export async function Navbar() {
               )}
 
               {session.role === "CUSTOMER" && (
-                <Link href="/account">
+                <Link href="/account" className="hidden md:inline-flex">
                   <Button variant="ghost" size="sm" className="gap-1.5">
                     <User className="w-3.5 h-3.5" />
                     <span>My Bookings</span>
@@ -166,6 +175,7 @@ export async function Navbar() {
               </div>
 
               <Badge
+                className="hidden sm:inline-flex"
                 variant={
                   session.role === "ADMIN"
                     ? "default"
@@ -177,14 +187,14 @@ export async function Navbar() {
                 {session.role}
               </Badge>
 
-              <form action={signOutAction}>
-                <Button variant="ghost" size="icon" title="Sign Out">
+              <form action={signOutAction} className="hidden md:block">
+                <Button variant="ghost" size="icon" title="Sign Out" aria-label="Sign Out">
                   <LogOut className="w-4 h-4 text-muted-foreground hover:text-destructive" />
                 </Button>
               </form>
             </div>
           ) : (
-            <div className="flex items-center gap-2">
+            <div className="hidden md:flex items-center gap-2">
               <Link href="/login?role=PROVIDER">
                 <Button variant="ghost" size="sm" className="text-xs">
                   Register as Partner
@@ -195,6 +205,8 @@ export async function Navbar() {
               </Link>
             </div>
           )}
+
+          <MobileNav session={session} cityName={siteConfig.defaultCity.name} />
         </div>
       </div>
     </header>

@@ -1,7 +1,7 @@
 import Link from "next/link";
 import Image from "next/image";
 import { siteConfig } from "@/config/site";
-import { prisma } from "@/lib/prisma";
+import { prisma, isMockMode } from "@/lib/prisma";
 import { formatCurrency } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -59,43 +59,6 @@ async function getHomePageData(): Promise<{
   categories: CategoryWithServices[];
   featuredProviders: FeaturedProvider[];
 }> {
-  try {
-    const [categories, featuredProviders] = await Promise.all([
-      prisma.category.findMany({
-        where: { isActive: true },
-        include: {
-          services: {
-            take: 4,
-            where: { isActive: true },
-            select: { id: true, name: true, basePrice: true },
-          },
-        },
-        orderBy: { displayOrder: "asc" },
-      }),
-      prisma.provider.findMany({
-        where: { verificationStatus: "VERIFIED" },
-        take: 4,
-        include: {
-          user: { include: { profile: true } },
-          services: {
-            include: {
-              service: {
-                include: { category: true },
-              },
-            },
-          },
-        },
-        orderBy: { averageRating: "desc" },
-      }),
-    ]);
-
-    if (categories.length > 0) {
-      return { categories, featuredProviders };
-    }
-  } catch (err) {
-    console.warn("Database not accessible at build/runtime, using default catalog:", (err as Error).message);
-  }
-
   // Graceful fallback from siteConfig
   const fallbackCategories: CategoryWithServices[] = siteConfig.categories.map((c) => ({
     id: c.id,
@@ -173,6 +136,47 @@ async function getHomePageData(): Promise<{
       services: [{ service: { category: { slug: "plumber" } } }],
     },
   ];
+
+  if (isMockMode) {
+    return { categories: fallbackCategories, featuredProviders: fallbackProviders };
+  }
+
+  try {
+    const [categories, featuredProviders] = await Promise.all([
+      prisma.category.findMany({
+        where: { isActive: true },
+        include: {
+          services: {
+            take: 4,
+            where: { isActive: true },
+            select: { id: true, name: true, basePrice: true },
+          },
+        },
+        orderBy: { displayOrder: "asc" },
+      }),
+      prisma.provider.findMany({
+        where: { verificationStatus: "VERIFIED" },
+        take: 4,
+        include: {
+          user: { include: { profile: true } },
+          services: {
+            include: {
+              service: {
+                include: { category: true },
+              },
+            },
+          },
+        },
+        orderBy: { averageRating: "desc" },
+      }),
+    ]);
+
+    if (categories.length > 0) {
+      return { categories, featuredProviders };
+    }
+  } catch (err) {
+    console.warn("Database not accessible at build/runtime, using default catalog:", (err as Error).message);
+  }
 
   return { categories: fallbackCategories, featuredProviders: fallbackProviders };
 }

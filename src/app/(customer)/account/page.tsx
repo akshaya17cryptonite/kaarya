@@ -1,8 +1,8 @@
 import { redirect } from "next/navigation";
 import Link from "next/link";
-import { type Prisma } from "@prisma/client";
+import { type Prisma, BookingStatus, PaymentMethod, PaymentStatus } from "@prisma/client";
 import { getSession } from "@/modules/auth/service";
-import { prisma } from "@/lib/prisma";
+import { prisma, isMockMode } from "@/lib/prisma";
 import { formatCurrency, formatDate } from "@/lib/utils";
 import { getUserAddresses } from "@/modules/users/service";
 import { AddAddressButton, AddressActions } from "@/components/customer/address-dialog";
@@ -43,34 +43,77 @@ export default async function CustomerAccountPage() {
 
   // Load customer bookings & addresses safely
   let customer: CustomerWithBookings | null = null;
-  try {
-    customer = await prisma.user.findUnique({
-      where: { id: session.id },
-      include: {
-        profile: true,
-        addresses: true,
-        bookings: {
-          include: {
-            service: true,
-            provider: {
-              include: {
-                user: {
-                  include: { profile: true },
+  if (!isMockMode) {
+    try {
+      customer = await prisma.user.findUnique({
+        where: { id: session.id },
+        include: {
+          profile: true,
+          addresses: true,
+          bookings: {
+            include: {
+              service: true,
+              provider: {
+                include: {
+                  user: {
+                    include: { profile: true },
+                  },
                 },
               },
+              payment: true,
+              review: true,
             },
-            payment: true,
-            review: true,
+            orderBy: { createdAt: "desc" },
           },
-          orderBy: { createdAt: "desc" },
         },
-      },
-    });
-  } catch (err) {
-    console.warn("DB not connected for account page, using empty default:", (err as Error).message);
+      });
+    } catch (err) {
+      console.warn("DB not connected for account page, using default:", (err as Error).message);
+    }
   }
 
-  const bookings = customer?.bookings || [];
+  const fallbackBookings = isMockMode
+    ? [
+        {
+          id: "bk_seed_001",
+          bookingNumber: "BK-202610-8401",
+          status: BookingStatus.ACCEPTED,
+          scheduledDate: new Date(Date.now() + 24 * 3600 * 1000),
+          timeSlot: "10:00 AM - 12:00 PM",
+          customerNotes: "Bathroom flush tank is leaking continuously into the bowl.",
+          totalAmount: 513,
+          service: { id: "cat_plumbing_s_2", name: "Toilet & Washbasin Fitting" },
+          provider: {
+            id: "p1",
+            averageRating: 4.8,
+            totalReviews: 42,
+            user: { profile: { name: "Ramesh Verma" } },
+          },
+          payment: { status: PaymentStatus.PAID, method: PaymentMethod.ONLINE },
+          review: null,
+        },
+        {
+          id: "bk_seed_003",
+          bookingNumber: "BK-202610-8403",
+          status: BookingStatus.COMPLETED,
+          scheduledDate: new Date(Date.now() - 3 * 24 * 3600 * 1000),
+          timeSlot: "02:30 PM - 04:30 PM",
+          customerNotes: "Ceiling fan regulator replacement in master bedroom.",
+          totalAmount: 369,
+          service: { id: "cat_elec_s_0", name: "Ceiling Fan Installation & Repair" },
+          provider: {
+            id: "p2",
+            averageRating: 4.9,
+            totalReviews: 67,
+            user: { profile: { name: "Suresh Sharma" } },
+          },
+          payment: { status: PaymentStatus.PAID, method: PaymentMethod.ONLINE },
+          review: { rating: 5 },
+        },
+      ]
+    : [];
+
+  const bookings = customer?.bookings?.length ? customer.bookings : fallbackBookings;
   const addresses =
     customer?.addresses && customer.addresses.length > 0
       ? customer.addresses
