@@ -37,7 +37,7 @@ export interface NearbyProviderResult {
   serviceRadiusKm: number;
 }
 
-const DEFAULT_FALLBACK_PROVIDERS: NearbyProviderResult[] = [
+export const DEFAULT_FALLBACK_PROVIDERS: NearbyProviderResult[] = [
   {
     id: "p1",
     userId: "u_p1",

@@ -3,6 +3,8 @@ import { notFound } from "next/navigation";
 import Link from "next/link";
 import { getCategoryBySlug } from "@/modules/catalog/service";
 import { getFilteredProviders } from "@/modules/providers/service";
+import { getSession } from "@/modules/auth/service";
+import { getFavoriteProviderIds } from "@/modules/favorites/service";
 import { formatCurrency } from "@/lib/utils";
 import { SearchFilters } from "@/components/customer/search-filters";
 import { ProviderCard } from "@/components/customer/provider-card";
@@ -58,13 +60,17 @@ export default async function ServiceCategoryPage({ params, searchParams }: Serv
       ? searchParams.sort
       : "distance";
 
-  // Retrieve nearby verified providers
-  const providers = await getFilteredProviders({
-    categorySlug: params.category,
-    radiusKm,
-    minRating,
-    sortBy,
-  });
+  // Retrieve nearby verified providers and user's saved favorites
+  const [providers, session] = await Promise.all([
+    getFilteredProviders({
+      categorySlug: params.category,
+      radiusKm,
+      minRating,
+      sortBy,
+    }),
+    getSession(),
+  ]);
+  const favoriteIds = session ? await getFavoriteProviderIds(session.id) : [];
 
   return (
     <div className="min-h-screen bg-muted/10 pb-16">
@@ -181,6 +187,7 @@ export default async function ServiceCategoryPage({ params, searchParams }: Serv
                   provider={p}
                   categorySlug={params.category}
                   defaultServiceId={category.services[0]?.id}
+                  isFavorite={favoriteIds.includes(p.id)}
                 />
               ))}
             </div>

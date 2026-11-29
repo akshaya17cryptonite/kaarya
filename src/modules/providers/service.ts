@@ -1,4 +1,10 @@
-import { prisma, findNearbyProviders, isMockMode, type NearbyProviderResult } from "@/lib/prisma";
+import {
+  prisma,
+  findNearbyProviders,
+  isMockMode,
+  DEFAULT_FALLBACK_PROVIDERS,
+  type NearbyProviderResult,
+} from "@/lib/prisma";
 import { siteConfig } from "@/config/site";
 import { BookingStatus, KycDocumentType, PayoutStatus, ProviderVerificationStatus } from "@prisma/client";
 
@@ -1099,62 +1105,6 @@ export async function getFilteredProviders(params: {
     sortBy = "distance",
   } = params;
 
-  // Fallback providers in Noida
-  const fallbackList: NearbyProviderResult[] = [
-    {
-      id: "p1",
-      userId: "u_p1",
-      name: "Ramesh Verma",
-      avatarUrl: "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=300&q=80",
-      phone: "+919810111222",
-      experienceYears: 8,
-      averageRating: 4.8,
-      totalReviews: 42,
-      distanceKm: 3.2,
-      currentAddress: "C-56/28, Sector 62, Noida",
-      serviceRadiusKm: 15,
-    },
-    {
-      id: "p2",
-      userId: "u_p2",
-      name: "Suresh Sharma",
-      avatarUrl: "https://images.unsplash.com/photo-1500648767791-00dcc994a43e?auto=format&fit=crop&w=300&q=80",
-      phone: "+919810333444",
-      experienceYears: 10,
-      averageRating: 4.9,
-      totalReviews: 67,
-      distanceKm: 5.8,
-      currentAddress: "Shop 14, Atta Market, Sector 18, Noida",
-      serviceRadiusKm: 20,
-    },
-    {
-      id: "p3",
-      userId: "u_p3",
-      name: "Sunita Devi & Team",
-      avatarUrl: "https://images.unsplash.com/photo-1544005313-94ddf0286df2?auto=format&fit=crop&w=300&q=80",
-      phone: "+919810555666",
-      experienceYears: 6,
-      averageRating: 4.7,
-      totalReviews: 35,
-      distanceKm: 9.4,
-      currentAddress: "Tower 4, Paras Tierea, Sector 137, Noida",
-      serviceRadiusKm: 18,
-    },
-    {
-      id: "p4",
-      userId: "u_p4",
-      name: "Imran Khan",
-      avatarUrl: "https://images.unsplash.com/photo-1506794778202-cad84cf45f1d?auto=format&fit=crop&w=300&q=80",
-      phone: "+919810777888",
-      experienceYears: 5,
-      averageRating: 4.6,
-      totalReviews: 28,
-      distanceKm: 4.1,
-      currentAddress: "Indirapuram / Sector 62 border, Noida NCR",
-      serviceRadiusKm: 12,
-    },
-  ];
-
   const applySort = (list: NearbyProviderResult[]) => {
     return [...list].sort((a, b) => {
       if (sortBy === "rating") return b.averageRating - a.averageRating;
@@ -1165,7 +1115,9 @@ export async function getFilteredProviders(params: {
 
   if (isMockMode) {
     return applySort(
-      fallbackList.filter((p) => p.distanceKm <= radiusKm && p.averageRating >= minRating)
+      DEFAULT_FALLBACK_PROVIDERS.filter(
+        (p) => p.distanceKm <= radiusKm && p.averageRating >= minRating
+      )
     );
   }
 
@@ -1186,30 +1138,31 @@ export async function getFilteredProviders(params: {
   }
 
   return applySort(
-    fallbackList.filter((p) => p.distanceKm <= radiusKm && p.averageRating >= minRating)
+    DEFAULT_FALLBACK_PROVIDERS.filter(
+      (p) => p.distanceKm <= radiusKm && p.averageRating >= minRating
+    )
   );
 }
 
-/**
- * Get detailed provider profile by providerId
- */
-export async function getProviderById(providerId: string): Promise<ProviderDetail | null> {
-  const fallbackDetail: ProviderDetail = {
-    id: providerId,
-    userId: "u_ramesh",
-    name: "Ramesh Verma",
-    avatarUrl: "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=300&q=80",
+const FALLBACK_PROVIDER_EXTRAS: Record<
+  string,
+  {
+    bio: string;
+    totalCompletedJobs: number;
+    latitude: number;
+    longitude: number;
+    categoryName: string;
+    categorySlug: string;
+    services: ProviderDetail["services"];
+  }
+> = {
+  p1: {
     bio: "Certified Master Plumber with 8+ years of residential experience in Noida & Indirapuram. Specialized in tap repair, pipe leakages, and bathroom fittings.",
-    phone: "+919810111222",
-    experienceYears: 8,
-    averageRating: 4.8,
-    totalReviews: 42,
     totalCompletedJobs: 184,
-    serviceRadiusKm: 15,
-    currentAddress: "C-56/28, Sector 62, Noida, Uttar Pradesh, 201309",
     latitude: 28.628,
     longitude: 77.368,
-    isAvailable: true,
+    categoryName: "Plumbing Services",
+    categorySlug: "plumber",
     services: [
       {
         id: "ps_1",
@@ -1242,6 +1195,142 @@ export async function getProviderById(providerId: string): Promise<ProviderDetai
         categorySlug: "plumber",
       },
     ],
+  },
+  p2: {
+    bio: "Government-licensed wireman & electrician with 10+ years solving circuit breakers, ceiling fans, and inverter wiring across Noida Sector 18 and nearby sectors.",
+    totalCompletedJobs: 312,
+    latitude: 28.5708,
+    longitude: 77.326,
+    categoryName: "Electrical Services",
+    categorySlug: "electrician",
+    services: [
+      {
+        id: "ps_elec_1",
+        serviceId: "cat_elec_s_0",
+        name: "Ceiling Fan Installation & Repair",
+        slug: "ceiling-fan-repair",
+        basePrice: 149,
+        estimatedDurationMinutes: 45,
+        categoryName: "Electrical Services",
+        categorySlug: "electrician",
+      },
+      {
+        id: "ps_elec_2",
+        serviceId: "cat_elec_s_1",
+        name: "Switchboard & Socket Replacement",
+        slug: "switchboard-replacement",
+        basePrice: 199,
+        estimatedDurationMinutes: 30,
+        categoryName: "Electrical Services",
+        categorySlug: "electrician",
+      },
+      {
+        id: "ps_elec_3",
+        serviceId: "cat_elec_s_2",
+        name: "MCB & Fuse Short Circuit Fix",
+        slug: "mcb-fuse-repair",
+        basePrice: 399,
+        estimatedDurationMinutes: 60,
+        categoryName: "Electrical Services",
+        categorySlug: "electrician",
+      },
+    ],
+  },
+  p3: {
+    bio: "Specialized team of trained deep cleaning professionals in Noida Expressway sectors using mechanized scrubbers and hospital-grade sanitizers.",
+    totalCompletedJobs: 140,
+    latitude: 28.5082,
+    longitude: 77.4095,
+    categoryName: "Home Cleaning Services",
+    categorySlug: "cleaner",
+    services: [
+      {
+        id: "ps_clean_1",
+        serviceId: "cat_clean_s_0",
+        name: "Full Home Deep Cleaning (2 BHK)",
+        slug: "full-home-cleaning-2bhk",
+        basePrice: 1699,
+        estimatedDurationMinutes: 240,
+        categoryName: "Home Cleaning Services",
+        categorySlug: "cleaner",
+      },
+      {
+        id: "ps_clean_2",
+        serviceId: "cat_clean_s_1",
+        name: "Intensive Bathroom Cleaning",
+        slug: "bathroom-deep-cleaning",
+        basePrice: 499,
+        estimatedDurationMinutes: 60,
+        categoryName: "Home Cleaning Services",
+        categorySlug: "cleaner",
+      },
+      {
+        id: "ps_clean_3",
+        serviceId: "cat_clean_s_2",
+        name: "Modular Kitchen Degreasing & Cleaning",
+        slug: "kitchen-deep-cleaning",
+        basePrice: 799,
+        estimatedDurationMinutes: 90,
+        categoryName: "Home Cleaning Services",
+        categorySlug: "cleaner",
+      },
+    ],
+  },
+  p4: {
+    bio: "Dual-skilled technician handling urgent plumbing leaks, pipe replacements, and essential electrical fittings around Sector 62 and Indirapuram.",
+    totalCompletedJobs: 95,
+    latitude: 28.6365,
+    longitude: 77.3672,
+    categoryName: "Plumbing Services",
+    categorySlug: "plumber",
+    services: [
+      {
+        id: "ps_p4_1",
+        serviceId: "cat_plumbing_s_0",
+        name: "Tap & Shower Repair",
+        slug: "tap-shower-repair",
+        basePrice: 199,
+        estimatedDurationMinutes: 45,
+        categoryName: "Plumbing Services",
+        categorySlug: "plumber",
+      },
+      {
+        id: "ps_p4_2",
+        serviceId: "cat_elec_s_0",
+        name: "Ceiling Fan Installation & Repair",
+        slug: "ceiling-fan-repair",
+        basePrice: 149,
+        estimatedDurationMinutes: 45,
+        categoryName: "Electrical Services",
+        categorySlug: "electrician",
+      },
+    ],
+  },
+};
+
+function buildFallbackProviderDetail(providerId: string): ProviderDetail {
+  const base =
+    DEFAULT_FALLBACK_PROVIDERS.find((p) => p.id === providerId) ||
+    DEFAULT_FALLBACK_PROVIDERS[0];
+  const extras = FALLBACK_PROVIDER_EXTRAS[base.id] || FALLBACK_PROVIDER_EXTRAS.p1;
+
+  return {
+    id: providerId === base.id ? base.id : providerId,
+    userId: base.userId,
+    name: base.name,
+    avatarUrl: base.avatarUrl,
+    bio: extras.bio,
+    phone: base.phone,
+    experienceYears: base.experienceYears,
+    averageRating: base.averageRating,
+    totalReviews: base.totalReviews,
+    totalCompletedJobs: extras.totalCompletedJobs,
+    serviceRadiusKm: base.serviceRadiusKm,
+    currentAddress: base.currentAddress,
+    latitude: extras.latitude,
+    longitude: extras.longitude,
+    isAvailable: true,
+    services: extras.services,
     availabilitySlots: [
       { id: "as_1", dayOfWeek: 1, startTime: "09:00 AM", endTime: "11:00 AM", isBooked: false },
       { id: "as_2", dayOfWeek: 1, startTime: "11:30 AM", endTime: "01:30 PM", isBooked: false },
@@ -1252,7 +1341,7 @@ export async function getProviderById(providerId: string): Promise<ProviderDetai
       {
         id: "r_1",
         rating: 5,
-        comment: "Ramesh arrived right on time and fixed our kitchen sink pipe leak within 30 minutes. Very clean work!",
+        comment: `${base.name} arrived right on time and resolved the issue cleanly within 30 minutes. Very transparent and polite!`,
         providerReply: "Thank you for the kind review! Always glad to help.",
         createdAt: new Date().toISOString(),
         customerName: "Rohit Mehta (Sector 62)",
@@ -1260,13 +1349,20 @@ export async function getProviderById(providerId: string): Promise<ProviderDetai
       {
         id: "r_2",
         rating: 5,
-        comment: "Excellent service. Had a complicated toilet flush valve issue that two other plumbers failed to fix. Ramesh fixed it effortlessly.",
+        comment: "Excellent workmanship and standardized rates. No hidden charges at all.",
         providerReply: null,
         createdAt: new Date(Date.now() - 3 * 86400000).toISOString(),
         customerName: "Priya Sen (Sector 18)",
       },
     ],
   };
+}
+
+/**
+ * Get detailed provider profile by providerId
+ */
+export async function getProviderById(providerId: string): Promise<ProviderDetail | null> {
+  const fallbackDetail = buildFallbackProviderDetail(providerId);
 
   if (isMockMode) {
     return fallbackDetail;

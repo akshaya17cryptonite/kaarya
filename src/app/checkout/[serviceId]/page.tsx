@@ -11,6 +11,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
+import { RecentlyViewedTracker } from "@/components/customer/recently-viewed";
 import {
   Calendar,
   MapPin,
@@ -68,6 +69,17 @@ export default async function CheckoutPage({ params, searchParams }: CheckoutPag
 
   return (
     <div className="min-h-screen bg-muted/10 py-10">
+      <RecentlyViewedTracker
+        item={{
+          id: service.id,
+          type: "service",
+          title: service.name,
+          subtitle: service.category?.name || "Standardized Home Service",
+          href: `/checkout/${service.id}`,
+          categorySlug: service.category?.slug,
+          price: service.basePrice,
+        }}
+      />
       <div className="container max-w-4xl space-y-8">
         {/* Navigation Breadcrumb */}
         <div className="flex items-center gap-2 text-xs text-muted-foreground">

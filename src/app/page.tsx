@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { HomeSearch } from "@/components/customer/home-search";
+import { RecentlyViewedSection } from "@/components/customer/recently-viewed";
 import {
   Wrench,
   Zap,
@@ -234,6 +235,9 @@ export default async function HomePage() {
           </div>
         </div>
       </section>
+
+      {/* Recently Viewed Services & Professionals */}
+      <RecentlyViewedSection variant="section" maxItems={4} />
 
       {/* 3 Core Launch Categories */}
       <section className="py-16 bg-background">

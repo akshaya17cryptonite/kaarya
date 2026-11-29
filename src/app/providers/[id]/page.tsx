@@ -1,10 +1,14 @@
 import { notFound } from "next/navigation";
 import Link from "next/link";
 import { getProviderById } from "@/modules/providers/service";
+import { getSession } from "@/modules/auth/service";
+import { getFavoriteProviderIds } from "@/modules/favorites/service";
 import { formatCurrency } from "@/lib/utils";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { FavoriteButton } from "@/components/customer/favorite-button";
+import { RecentlyViewedTracker } from "@/components/customer/recently-viewed";
 import {
   Star,
   ShieldCheck,
@@ -22,13 +26,30 @@ interface ProviderProfilePageProps {
 }
 
 export default async function ProviderProfilePage({ params }: ProviderProfilePageProps) {
-  const provider = await getProviderById(params.id);
+  const [provider, session] = await Promise.all([
+    getProviderById(params.id),
+    getSession(),
+  ]);
   if (!provider) {
     notFound();
   }
 
+  const favoriteIds = session ? await getFavoriteProviderIds(session.id) : [];
+  const isFavorite = favoriteIds.includes(provider.id);
+
   return (
     <div className="min-h-screen bg-muted/10 pb-16">
+      <RecentlyViewedTracker
+        item={{
+          id: provider.id,
+          type: "provider",
+          title: provider.name,
+          subtitle: provider.currentAddress,
+          href: `/providers/${provider.id}`,
+          categorySlug: provider.services[0]?.categorySlug,
+          rating: provider.averageRating,
+        }}
+      />
       {/* Provider Header Hero */}
       <section className="bg-gradient-to-b from-primary/10 via-background to-background border-b py-10">
         <div className="container max-w-5xl space-y-6">
@@ -74,7 +95,13 @@ export default async function ProviderProfilePage({ params }: ProviderProfilePag
               </div>
             </div>
 
-            <div className="flex items-center sm:self-center">
+            <div className="flex flex-wrap items-center gap-2.5 sm:self-center">
+              <FavoriteButton
+                providerId={provider.id}
+                providerName={provider.name}
+                initialFavorite={isFavorite}
+                variant="pill"
+              />
               <Link href={`/checkout/${provider.services[0]?.serviceId || "cat_plumbing_s_0"}?providerId=${provider.id}`}>
                 <Button className="w-full sm:w-auto px-6 gap-2">
                   <span>Book Professional</span>

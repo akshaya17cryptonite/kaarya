@@ -3,6 +3,7 @@ import { formatDistance } from "@/lib/utils";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { FavoriteButton } from "@/components/customer/favorite-button";
 import { Star, ShieldCheck, MapPin, Briefcase, ArrowRight } from "lucide-react";
 
 export interface ProviderCardProps {
@@ -20,9 +21,14 @@ export interface ProviderCardProps {
   };
   categorySlug?: string;
   defaultServiceId?: string;
+  isFavorite?: boolean;
 }
 
-export function ProviderCard({ provider, defaultServiceId }: ProviderCardProps) {
+export function ProviderCard({
+  provider,
+  defaultServiceId,
+  isFavorite = false,
+}: ProviderCardProps) {
   return (
     <Card className="overflow-hidden hover:shadow-lg transition-all border group">
       <CardContent className="p-6 space-y-5">
@@ -57,12 +63,18 @@ export function ProviderCard({ provider, defaultServiceId }: ProviderCardProps) 
             </div>
           </div>
 
-          {/* Distance pill */}
-          <div className="text-right shrink-0">
+          {/* Distance pill & favorite toggle */}
+          <div className="flex items-center gap-1.5 shrink-0">
             <span className="inline-flex items-center gap-1 bg-primary/10 text-primary font-bold text-xs px-2.5 py-1 rounded-full">
               <MapPin className="w-3 h-3" />
               {formatDistance(provider.distanceKm)}
             </span>
+            <FavoriteButton
+              providerId={provider.id}
+              providerName={provider.name}
+              initialFavorite={isFavorite}
+              variant="icon"
+            />
           </div>
         </div>
 

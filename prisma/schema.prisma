@@ -69,6 +69,13 @@ enum PayoutStatus {
   FAILED
 }
 
+enum TicketStatus {
+  OPEN
+  IN_REVIEW
+  RESOLVED
+  CLOSED
+}
+
 // -----------------------------------------------------------------------------
 // MODELS
 // -----------------------------------------------------------------------------
@@ -90,9 +97,11 @@ model User {
   addresses     Address[]
   bookings      Booking[]      @relation("CustomerBookings")
   reviews       Review[]       @relation("CustomerReviews")
-  notifications Notification[]
-  sentMessages     Message[]   @relation("SentMessages")
-  receivedMessages Message[]   @relation("ReceivedMessages")
+  notifications    Notification[]
+  sentMessages     Message[]          @relation("SentMessages")
+  receivedMessages Message[]          @relation("ReceivedMessages")
+  favorites        FavoriteProvider[]
+  supportTickets   SupportTicket[]
 
   @@index([role])
   @@index([phone])
@@ -145,6 +154,7 @@ model Provider {
   reviews           Review[]           @relation("ProviderReviews")
   payouts           Payout[]
   kycDocuments      KycDocument[]
+  favoritedBy       FavoriteProvider[]
 
   @@index([verificationStatus])
   @@index([latitude, longitude])
@@ -280,10 +290,11 @@ model Booking {
   service  Service  @relation(fields: [serviceId], references: [id], onDelete: Restrict)
   address  Address  @relation(fields: [addressId], references: [id], onDelete: Restrict)
 
-  payment  Payment?
-  payout   Payout?
-  review   Review?
-  messages Message[]
+  payment        Payment?
+  payout         Payout?
+  review         Review?
+  messages       Message[]
+  supportTickets SupportTicket[]
 
   @@index([customerId])
   @@index([providerId])
@@ -406,4 +417,39 @@ model KycDocument {
   @@index([providerId])
   @@index([verificationStatus])
   @@map("kyc_documents")
+}
+
+model FavoriteProvider {
+  id         String   @id @default(uuid())
+  userId     String   @map("user_id")
+  providerId String   @map("provider_id")
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  provider Provider @relation(fields: [providerId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, providerId])
+  @@index([userId])
+  @@index([providerId])
+  @@map("favorite_providers")
+}
+
+model SupportTicket {
+  id          String       @id @default(uuid())
+  bookingId   String       @map("booking_id")
+  userId      String       @map("user_id")
+  category    String
+  subject     String
+  description String
+  status      TicketStatus @default(OPEN)
+  createdAt   DateTime     @default(now()) @map("created_at")
+  updatedAt   DateTime     @updatedAt @map("updated_at")
+
+  booking Booking @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([bookingId])
+  @@index([userId])
+  @@index([status])
+  @@map("support_tickets")
 }

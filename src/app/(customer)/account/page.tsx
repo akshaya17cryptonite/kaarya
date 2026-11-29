@@ -5,12 +5,15 @@ import { getSession } from "@/modules/auth/service";
 import { prisma, isMockMode } from "@/lib/prisma";
 import { formatCurrency, formatDate } from "@/lib/utils";
 import { getUserAddresses } from "@/modules/users/service";
+import { getUserFavoriteProviders } from "@/modules/favorites/service";
 import { AddAddressButton, AddressActions } from "@/components/customer/address-dialog";
 import { ProfileEditorDialog } from "@/components/customer/profile-editor-dialog";
+import { FavoriteButton } from "@/components/customer/favorite-button";
+import { RecentlyViewedSection } from "@/components/customer/recently-viewed";
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { MapPin, Calendar, Clock, Wrench, MessageSquare, ArrowRight } from "lucide-react";
+import { MapPin, Calendar, Clock, Wrench, MessageSquare, ArrowRight, Heart, Star } from "lucide-react";
 
 export const dynamic = "force-dynamic";
 
@@ -114,10 +117,12 @@ export default async function CustomerAccountPage() {
     : [];
 
   const bookings = customer?.bookings?.length ? customer.bookings : fallbackBookings;
-  const addresses =
+  const [addresses, favorites] = await Promise.all([
     customer?.addresses && customer.addresses.length > 0
-      ? customer.addresses
-      : await getUserAddresses(session.id);
+      ? Promise.resolve(customer.addresses)
+      : getUserAddresses(session.id),
+    getUserFavoriteProviders(session.id),
+  ]);
 
   return (
     <div className="container py-8 space-y-8">
@@ -270,10 +275,100 @@ export default async function CustomerAccountPage() {
               })}
             </div>
           )}
+
+          {/* Recently Viewed Services & Providers */}
+          <RecentlyViewedSection variant="embedded" maxItems={3} />
         </div>
 
-        {/* Saved Addresses & Profile Sidebar (1 Col) */}
+        {/* Saved Addresses & Favorites Sidebar (1 Col) */}
         <div className="space-y-6">
+          {/* Saved Professionals Card */}
+          <Card>
+            <CardHeader>
+              <div className="flex items-center justify-between">
+                <CardTitle className="text-base flex items-center gap-2">
+                  <Heart className="w-4 h-4 text-rose-500" />
+                  <span>Saved Professionals</span>
+                </CardTitle>
+                <Badge variant="secondary" className="text-[11px]">
+                  {favorites.length}
+                </Badge>
+              </div>
+              <CardDescription>
+                Quickly re-book your trusted service partners.
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-3">
+              {favorites.length === 0 ? (
+                <div className="text-center py-6 border border-dashed rounded-lg space-y-2 px-3">
+                  <Heart className="w-6 h-6 text-muted-foreground mx-auto opacity-50" />
+                  <p className="text-xs text-muted-foreground">
+                    Tap the heart icon on any verified provider to save them here.
+                  </p>
+                  <Link href="/services">
+                    <Button variant="outline" size="sm" className="text-xs h-8">
+                      Explore Services
+                    </Button>
+                  </Link>
+                </div>
+              ) : (
+                favorites.map((fav) => (
+                  <div
+                    key={fav.providerId}
+                    className="border p-3 rounded-xl text-xs space-y-2.5 bg-muted/20"
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <div className="w-9 h-9 rounded-full bg-primary/10 text-primary flex items-center justify-center font-bold text-xs shrink-0 border border-primary/20">
+                          {fav.name.slice(0, 2).toUpperCase()}
+                        </div>
+                        <div className="min-w-0">
+                          <Link
+                            href={`/providers/${fav.providerId}`}
+                            className="font-bold text-foreground hover:text-primary truncate block"
+                          >
+                            {fav.name}
+                          </Link>
+                          <div className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
+                            <span className="inline-flex items-center gap-0.5 font-semibold text-foreground">
+                              <Star className="w-3 h-3 text-amber-500 fill-amber-500" />
+                              {fav.averageRating}
+                            </span>
+                            <span>•</span>
+                            <span className="truncate">{fav.categoryName}</span>
+                          </div>
+                        </div>
+                      </div>
+                      <FavoriteButton
+                        providerId={fav.providerId}
+                        providerName={fav.name}
+                        initialFavorite={true}
+                        variant="icon"
+                        className="w-8 h-8 shrink-0"
+                      />
+                    </div>
+
+                    <div className="flex items-center gap-2">
+                      <Link href={`/providers/${fav.providerId}`} className="flex-1">
+                        <Button variant="outline" size="sm" className="w-full h-7 text-[11px]">
+                          Profile
+                        </Button>
+                      </Link>
+                      <Link
+                        href={`/checkout/${fav.defaultServiceId}?providerId=${fav.providerId}`}
+                        className="flex-1"
+                      >
+                        <Button size="sm" className="w-full h-7 text-[11px]">
+                          Book Again
+                        </Button>
+                      </Link>
+                    </div>
+                  </div>
+                ))
+              )}
+            </CardContent>
+          </Card>
+
           <Card>
             <CardHeader>
               <div className="flex items-center justify-between">

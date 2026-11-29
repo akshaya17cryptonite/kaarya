@@ -4,6 +4,7 @@ import { getBookingById } from "@/modules/bookings/service";
 import { getSession } from "@/modules/auth/service";
 import { getReviewForBooking } from "@/modules/reviews/service";
 import { getBookingMessages } from "@/modules/chat/service";
+import { getSupportTicketsForBooking } from "@/modules/support/service";
 import { formatCurrency, formatDate } from "@/lib/utils";
 import { cancelBookingAction, confirmOnlinePaymentAction } from "@/modules/bookings/actions";
 import { Card } from "@/components/ui/card";
@@ -11,6 +12,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { BookingReviewCard } from "@/components/reviews/booking-review-card";
 import { BookingChat } from "@/components/chat/booking-chat";
+import { BookingSupportCard } from "@/components/customer/report-issue-dialog";
 import {
   CheckCircle2,
   Clock,
@@ -40,9 +42,10 @@ export default async function BookingStatusPage({ params }: BookingStatusPagePro
     notFound();
   }
 
-  const [review, messages] = await Promise.all([
+  const [review, messages, supportTickets] = await Promise.all([
     getReviewForBooking(params.id),
     getBookingMessages(params.id, session?.id || "anonymous"),
+    getSupportTicketsForBooking(params.id, session?.id),
   ]);
 
   // Determine stage progression
@@ -343,6 +346,13 @@ export default async function BookingStatusPage({ params }: BookingStatusPagePro
                 </div>
               </div>
             </Card>
+
+            {/* Help & Support Issue Reporting */}
+            <BookingSupportCard
+              bookingId={booking.id}
+              bookingNumber={booking.bookingNumber}
+              initialTickets={supportTickets}
+            />
           </div>
         </div>
       </div>
