@@ -73,11 +73,11 @@ export function ProviderHeader({
         </div>
       </div>
 
-      <div className="flex items-center gap-3">
-        <div className="text-right">
+      <div className="flex flex-wrap items-center justify-between md:justify-end gap-3 pt-2 md:pt-0 border-t md:border-t-0">
+        <div className="text-left md:text-right">
           <span className="text-xs text-muted-foreground block">Duty Status</span>
           <span
-            className={`text-sm font-bold flex items-center justify-end gap-1.5 ${
+            className={`text-sm font-bold flex items-center md:justify-end gap-1.5 ${
               isAvailable ? "text-emerald-600" : "text-muted-foreground"
             }`}
           >

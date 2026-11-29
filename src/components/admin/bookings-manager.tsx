@@ -126,7 +126,7 @@ export function AdminBookingsManager({ bookings }: AdminBookingsManagerProps) {
           )}
 
           {/* Admin Dispute & Refund Controls */}
-          <div className="flex items-center justify-between pt-2 border-t text-xs">
+          <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t text-xs">
             <span className="text-[11px] text-muted-foreground">
               {job.payment?.razorpayPaymentId
                 ? `Gateway ID: ${job.payment.razorpayPaymentId}`

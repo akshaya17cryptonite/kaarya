@@ -3,17 +3,38 @@ import Link from "next/link";
 import { type Prisma, BookingStatus, PaymentMethod, PaymentStatus } from "@prisma/client";
 import { getSession } from "@/modules/auth/service";
 import { prisma, isMockMode } from "@/lib/prisma";
-import { formatCurrency, formatDate } from "@/lib/utils";
+import { formatCurrency } from "@/lib/utils";
+import {
+  computeCustomerDashboardStats,
+  computeCustomerProfileCompletion,
+} from "@/lib/dashboard-metrics";
 import { getUserAddresses } from "@/modules/users/service";
 import { getUserFavoriteProviders } from "@/modules/favorites/service";
+import { siteConfig } from "@/config/site";
 import { AddAddressButton, AddressActions } from "@/components/customer/address-dialog";
 import { ProfileEditorDialog } from "@/components/customer/profile-editor-dialog";
-import { FavoriteButton } from "@/components/customer/favorite-button";
 import { RecentlyViewedSection } from "@/components/customer/recently-viewed";
+import {
+  AccountBookingsPanel,
+  type SerializedCustomerBooking,
+} from "@/components/customer/account-bookings-panel";
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { MapPin, Calendar, Clock, Wrench, MessageSquare, ArrowRight, Heart, Star } from "lucide-react";
+import { InfoTooltip } from "@/components/ui/info-tooltip";
+import {
+  MapPin,
+  Wrench,
+  ShoppingBag,
+  Clock,
+  Wallet,
+  Heart,
+  CheckCircle2,
+  Circle,
+  Zap,
+  Sparkles,
+  ArrowRight,
+} from "lucide-react";
 
 export const dynamic = "force-dynamic";
 
@@ -124,31 +145,74 @@ export default async function CustomerAccountPage() {
     getUserFavoriteProviders(session.id),
   ]);
 
+  // Serialize bookings safely for client tabs
+  const serializedBookings: SerializedCustomerBooking[] = bookings.map((b) => ({
+    id: b.id,
+    bookingNumber: b.bookingNumber,
+    status: b.status,
+    scheduledDate:
+      b.scheduledDate instanceof Date
+        ? b.scheduledDate.toISOString()
+        : String(b.scheduledDate),
+    timeSlot: b.timeSlot,
+    customerNotes: b.customerNotes ?? null,
+    totalAmount: b.totalAmount,
+    service: {
+      id: b.service.id,
+      name: b.service.name,
+    },
+    provider: {
+      id: b.provider.id,
+      averageRating: b.provider.averageRating,
+      totalReviews: b.provider.totalReviews,
+      name: b.provider.user.profile?.name || "Verified Partner",
+    },
+    payment: b.payment
+      ? {
+          status: b.payment.status,
+          method: b.payment.method,
+        }
+      : null,
+  }));
+
+  // Compute KPI stats and Profile Completion via shared metrics helpers
+  const customerStats = computeCustomerDashboardStats(serializedBookings);
+  const profileCompletion = computeCustomerProfileCompletion({
+    name: session.name,
+    phone: session.phone,
+    email: session.email,
+    addressCount: addresses.length,
+  });
+  const profileChecks = profileCompletion.items;
+  const profileCompletionPct = profileCompletion.percentage;
+
   return (
-    <div className="container py-8 space-y-8">
-      {/* Profile Header */}
+    <div className="container py-8 space-y-6">
+      {/* Personalized Welcome & Actions */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-card border rounded-xl p-6 shadow-sm">
         <div className="flex items-center gap-4">
-          <div className="w-16 h-16 rounded-full bg-primary/10 text-primary flex items-center justify-center text-xl font-bold border-2 border-primary/20">
+          <div className="w-16 h-16 rounded-full bg-primary/10 text-primary flex items-center justify-center text-xl font-bold border-2 border-primary/20 shrink-0">
             {session.name.slice(0, 2).toUpperCase()}
           </div>
-          <div>
-            <h1 className="text-2xl font-bold tracking-tight">{session.name}</h1>
-            <p className="text-sm text-muted-foreground flex items-center gap-2 mt-0.5">
+          <div className="min-w-0">
+            <h1 className="text-2xl font-bold tracking-tight truncate">
+              Welcome back, {session.name.split(" ")[0]}
+            </h1>
+            <p className="text-sm text-muted-foreground flex flex-wrap items-center gap-x-2 gap-y-1 mt-0.5">
               <span>{session.phone}</span>
-              {session.email && <span>• {session.email}</span>}
-              <Badge variant="secondary" className="ml-2">Customer Account</Badge>
+              {session.email && <span className="truncate">• {session.email}</span>}
+              <Badge variant="secondary">Customer Account</Badge>
             </p>
           </div>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <ProfileEditorDialog
             initialName={session.name}
             initialEmail={session.email}
             phone={session.phone}
           />
-          <Link href="/">
+          <Link href="/services">
             <Button className="gap-2">
               <Wrench className="w-4 h-4" />
               <span>Book a New Service</span>
@@ -157,221 +221,135 @@ export default async function CustomerAccountPage() {
         </div>
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-        {/* Bookings Section (2 Cols) */}
-        <div className="lg:col-span-2 space-y-6">
-          <div className="flex items-center justify-between">
-            <h2 className="text-xl font-semibold tracking-tight">Your Service Bookings</h2>
-            <span className="text-xs text-muted-foreground font-medium">
-              {bookings.length} {bookings.length === 1 ? "booking" : "bookings"} total
+      {/* KPI Summary Row */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        <Card className="p-4 sm:p-5">
+          <span className="text-xs font-medium text-muted-foreground flex items-center justify-between gap-1.5">
+            <span className="flex items-center gap-1.5">
+              <ShoppingBag className="w-4 h-4 text-primary" />
+              Total Bookings
             </span>
+            <InfoTooltip text="Total service requests placed from your customer account." />
+          </span>
+          <p className="text-2xl font-bold mt-2">{customerStats.totalBookings}</p>
+          <span className="text-[11px] text-muted-foreground">
+            {customerStats.completedBookings} completed successfully
+          </span>
+        </Card>
+
+        <Card className="p-4 sm:p-5">
+          <span className="text-xs font-medium text-muted-foreground flex items-center justify-between gap-1.5">
+            <span className="flex items-center gap-1.5">
+              <Clock className="w-4 h-4 text-amber-500" />
+              Active Jobs
+            </span>
+            <InfoTooltip text="Bookings currently requested, partner-confirmed, or in progress." />
+          </span>
+          <p className="text-2xl font-bold mt-2">{customerStats.activeBookings}</p>
+          <span className="text-[11px] text-muted-foreground">
+            {customerStats.activeBookings > 0
+              ? "Live tracking & chat available"
+              : "No upcoming visits scheduled"}
+          </span>
+        </Card>
+
+        <Card className="p-4 sm:p-5">
+          <span className="text-xs font-medium text-muted-foreground flex items-center justify-between gap-1.5">
+            <span className="flex items-center gap-1.5">
+              <Wallet className="w-4 h-4 text-emerald-600" />
+              Total Spent
+            </span>
+            <InfoTooltip text="Sum of all active and completed bookings including platform fee and GST." />
+          </span>
+          <p className="text-2xl font-bold mt-2 text-emerald-600">
+            {formatCurrency(customerStats.totalSpent)}
+          </p>
+          <span className="text-[11px] text-muted-foreground">
+            Protected by 30-day warranty
+          </span>
+        </Card>
+
+        <Card className="p-4 sm:p-5">
+          <span className="text-xs font-medium text-muted-foreground flex items-center justify-between gap-1.5">
+            <span className="flex items-center gap-1.5">
+              <Heart className="w-4 h-4 text-rose-500" />
+              Saved Partners
+            </span>
+            <InfoTooltip text="Verified local professionals saved for fast 1-click rebooking." />
+          </span>
+          <p className="text-2xl font-bold mt-2">{favorites.length}</p>
+          <span className="text-[11px] text-muted-foreground">
+            Noida verified specialists
+          </span>
+        </Card>
+      </div>
+
+      {/* Profile Completion Meter */}
+      <Card className="p-4 sm:p-5 bg-muted/20">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+          <div className="space-y-1">
+            <div className="flex items-center gap-2">
+              <span className="text-sm font-bold text-foreground">
+                Account Readiness: {profileCompletionPct}%
+              </span>
+              {profileCompletionPct === 100 ? (
+                <Badge variant="success" className="text-[10px]">
+                  Ready for 1-Click Checkout
+                </Badge>
+              ) : (
+                <Badge variant="warning" className="text-[10px]">
+                  Complete profile for faster booking
+                </Badge>
+              )}
+            </div>
+            <div className="w-full max-w-md bg-muted rounded-full h-2 overflow-hidden">
+              <div
+                className="bg-primary h-2 rounded-full transition-all"
+                style={{ width: `${profileCompletionPct}%` }}
+              />
+            </div>
           </div>
 
-          {bookings.length === 0 ? (
-            <Card className="text-center py-12">
-              <CardContent className="space-y-4">
-                <div className="w-12 h-12 rounded-full bg-muted flex items-center justify-center mx-auto text-muted-foreground">
-                  <Calendar className="w-6 h-6" />
-                </div>
-                <div>
-                  <h3 className="font-semibold text-lg">No bookings yet</h3>
-                  <p className="text-sm text-muted-foreground">
-                    Discover verified plumbers, electricians, and cleaners in Noida.
-                  </p>
-                </div>
-                <Link href="/">
-                  <Button variant="default">Browse Services</Button>
-                </Link>
-              </CardContent>
-            </Card>
-          ) : (
-            <div className="space-y-4">
-              {bookings.map((booking) => {
-                const statusBadgeVariant =
-                  booking.status === "COMPLETED"
-                    ? "success"
-                    : booking.status === "IN_PROGRESS"
-                    ? "warning"
-                    : booking.status === "ACCEPTED"
-                    ? "info"
-                    : "secondary";
+          <div className="flex flex-wrap items-center gap-2 text-xs">
+            {profileChecks.map((check) => (
+              <span
+                key={check.id}
+                title={check.hint}
+                className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border ${
+                  check.completed
+                    ? "bg-emerald-500/10 border-emerald-500/30 text-emerald-700 dark:text-emerald-300"
+                    : "bg-background border-border text-muted-foreground"
+                }`}
+              >
+                {check.completed ? (
+                  <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
+                ) : (
+                  <Circle className="w-3.5 h-3.5" />
+                )}
+                <span>{check.label}</span>
+              </span>
+            ))}
+          </div>
+        </div>
+      </Card>
 
-                return (
-                  <Card key={booking.id} className="overflow-hidden hover:shadow-md transition">
-                    <div className="p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b bg-muted/10">
-                      <div>
-                        <div className="flex items-center gap-2">
-                          <span className="font-mono text-xs font-semibold text-muted-foreground">
-                            {booking.bookingNumber}
-                          </span>
-                          <Badge variant={statusBadgeVariant}>{booking.status}</Badge>
-                        </div>
-                        <h3 className="font-bold text-lg mt-1">{booking.service.name}</h3>
-                      </div>
-                      <div className="text-left sm:text-right">
-                        <span className="text-xs text-muted-foreground block">Total Amount</span>
-                        <span className="text-lg font-bold text-foreground">
-                          {formatCurrency(booking.totalAmount)}
-                        </span>
-                      </div>
-                    </div>
+      {/* Main Content Grid */}
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
+        {/* Left Main Area (2 Cols): Filterable Bookings, Saved Pros & Recently Viewed */}
+        <div className="lg:col-span-2 space-y-8">
+          <AccountBookingsPanel
+            bookings={serializedBookings}
+            favorites={favorites}
+          />
 
-                    <CardContent className="p-5 grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm">
-                      <div className="space-y-2">
-                        <div className="flex items-center gap-2 text-muted-foreground text-xs">
-                          <Calendar className="w-3.5 h-3.5" />
-                          <span>Scheduled Date: <strong>{formatDate(booking.scheduledDate)}</strong></span>
-                        </div>
-                        <div className="flex items-center gap-2 text-muted-foreground text-xs">
-                          <Clock className="w-3.5 h-3.5" />
-                          <span>Time Slot: <strong>{booking.timeSlot}</strong></span>
-                        </div>
-                        {booking.customerNotes && (
-                          <p className="text-xs text-muted-foreground mt-2 italic bg-muted/40 p-2 rounded">
-                            &ldquo;{booking.customerNotes}&rdquo;
-                          </p>
-                        )}
-                      </div>
-
-                      <div className="space-y-2 sm:border-l sm:pl-4">
-                        <span className="text-xs text-muted-foreground block">Assigned Professional</span>
-                        <div className="flex items-center gap-3">
-                          <div className="w-9 h-9 rounded-full bg-primary/10 text-primary flex items-center justify-center font-bold text-xs">
-                            {booking.provider.user.profile?.name.slice(0, 2).toUpperCase()}
-                          </div>
-                          <div>
-                            <p className="font-semibold text-xs">{booking.provider.user.profile?.name}</p>
-                            <p className="text-[11px] text-muted-foreground">
-                              ⭐ {booking.provider.averageRating} ({booking.provider.totalReviews} reviews)
-                            </p>
-                          </div>
-                        </div>
-
-                        {booking.payment && (
-                          <div className="pt-2 text-[11px] text-muted-foreground flex items-center gap-1.5">
-                            <span className="font-medium">Payment:</span>
-                            <Badge variant={booking.payment.status === "PAID" ? "success" : "warning"} className="text-[10px] py-0 px-1.5">
-                              {booking.payment.status} ({booking.payment.method})
-                            </Badge>
-                          </div>
-                        )}
-                      </div>
-                    </CardContent>
-
-                    <div className="px-5 py-3 border-t bg-muted/20 flex items-center justify-between">
-                      <span className="text-xs text-muted-foreground">
-                        Service updates & partner communication:
-                      </span>
-                      <Link href={`/bookings/${booking.id}`}>
-                        <Button size="sm" variant="outline" className="gap-1.5 text-xs h-8">
-                          <MessageSquare className="w-3.5 h-3.5 text-primary" />
-                          <span>Track & Chat</span>
-                          <ArrowRight className="w-3.5 h-3.5" />
-                        </Button>
-                      </Link>
-                    </div>
-                  </Card>
-                );
-              })}
-            </div>
-          )}
-
-          {/* Recently Viewed Services & Providers */}
           <RecentlyViewedSection variant="embedded" maxItems={3} />
         </div>
 
-        {/* Saved Addresses & Favorites Sidebar (1 Col) */}
+        {/* Right Sidebar (1 Col): Saved Addresses & Quick Book Shortcuts */}
         <div className="space-y-6">
-          {/* Saved Professionals Card */}
           <Card>
             <CardHeader>
-              <div className="flex items-center justify-between">
-                <CardTitle className="text-base flex items-center gap-2">
-                  <Heart className="w-4 h-4 text-rose-500" />
-                  <span>Saved Professionals</span>
-                </CardTitle>
-                <Badge variant="secondary" className="text-[11px]">
-                  {favorites.length}
-                </Badge>
-              </div>
-              <CardDescription>
-                Quickly re-book your trusted service partners.
-              </CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-3">
-              {favorites.length === 0 ? (
-                <div className="text-center py-6 border border-dashed rounded-lg space-y-2 px-3">
-                  <Heart className="w-6 h-6 text-muted-foreground mx-auto opacity-50" />
-                  <p className="text-xs text-muted-foreground">
-                    Tap the heart icon on any verified provider to save them here.
-                  </p>
-                  <Link href="/services">
-                    <Button variant="outline" size="sm" className="text-xs h-8">
-                      Explore Services
-                    </Button>
-                  </Link>
-                </div>
-              ) : (
-                favorites.map((fav) => (
-                  <div
-                    key={fav.providerId}
-                    className="border p-3 rounded-xl text-xs space-y-2.5 bg-muted/20"
-                  >
-                    <div className="flex items-start justify-between gap-2">
-                      <div className="flex items-center gap-2.5 min-w-0">
-                        <div className="w-9 h-9 rounded-full bg-primary/10 text-primary flex items-center justify-center font-bold text-xs shrink-0 border border-primary/20">
-                          {fav.name.slice(0, 2).toUpperCase()}
-                        </div>
-                        <div className="min-w-0">
-                          <Link
-                            href={`/providers/${fav.providerId}`}
-                            className="font-bold text-foreground hover:text-primary truncate block"
-                          >
-                            {fav.name}
-                          </Link>
-                          <div className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
-                            <span className="inline-flex items-center gap-0.5 font-semibold text-foreground">
-                              <Star className="w-3 h-3 text-amber-500 fill-amber-500" />
-                              {fav.averageRating}
-                            </span>
-                            <span>•</span>
-                            <span className="truncate">{fav.categoryName}</span>
-                          </div>
-                        </div>
-                      </div>
-                      <FavoriteButton
-                        providerId={fav.providerId}
-                        providerName={fav.name}
-                        initialFavorite={true}
-                        variant="icon"
-                        className="w-8 h-8 shrink-0"
-                      />
-                    </div>
-
-                    <div className="flex items-center gap-2">
-                      <Link href={`/providers/${fav.providerId}`} className="flex-1">
-                        <Button variant="outline" size="sm" className="w-full h-7 text-[11px]">
-                          Profile
-                        </Button>
-                      </Link>
-                      <Link
-                        href={`/checkout/${fav.defaultServiceId}?providerId=${fav.providerId}`}
-                        className="flex-1"
-                      >
-                        <Button size="sm" className="w-full h-7 text-[11px]">
-                          Book Again
-                        </Button>
-                      </Link>
-                    </div>
-                  </div>
-                ))
-              )}
-            </CardContent>
-          </Card>
-
-          <Card>
-            <CardHeader>
-              <div className="flex items-center justify-between">
+              <div className="flex items-center justify-between gap-2">
                 <CardTitle className="text-base flex items-center gap-2">
                   <MapPin className="w-4 h-4 text-primary" />
                   <span>Saved Addresses</span>
@@ -399,12 +377,52 @@ export default async function CustomerAccountPage() {
                       )}
                     </div>
                     <p className="text-muted-foreground leading-relaxed">{addr.streetAddress}</p>
-                    {addr.landmark && <p className="text-muted-foreground text-[11px]">Near {addr.landmark}</p>}
-                    <p className="font-medium text-foreground text-[11px]">{addr.city}, {addr.state} - {addr.postalCode}</p>
+                    {addr.landmark && (
+                      <p className="text-muted-foreground text-[11px]">Near {addr.landmark}</p>
+                    )}
+                    <p className="font-medium text-foreground text-[11px]">
+                      {addr.city}, {addr.state} - {addr.postalCode}
+                    </p>
                     <AddressActions addressId={addr.id} isDefault={addr.isDefault} />
                   </div>
                 ))
               )}
+            </CardContent>
+          </Card>
+
+          {/* Quick Book Shortcuts */}
+          <Card>
+            <CardHeader className="pb-3">
+              <CardTitle className="text-base">Quick Service Shortcuts</CardTitle>
+              <CardDescription>
+                Instant fixed-rate dispatch across Noida sectors
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-2">
+              {siteConfig.categories.map((cat) => (
+                <Link
+                  key={cat.id}
+                  href={`/services/${cat.slug}/${siteConfig.defaultCity.slug}`}
+                  className="flex items-center justify-between p-2.5 rounded-lg border bg-muted/20 hover:bg-muted/50 hover:border-primary/40 transition-colors text-xs"
+                >
+                  <div className="flex items-center gap-2.5">
+                    {cat.slug === "plumber" ? (
+                      <Wrench className="w-4 h-4 text-emerald-600" />
+                    ) : cat.slug === "electrician" ? (
+                      <Zap className="w-4 h-4 text-amber-500" />
+                    ) : (
+                      <Sparkles className="w-4 h-4 text-blue-500" />
+                    )}
+                    <div>
+                      <span className="font-semibold text-foreground block">{cat.name}</span>
+                      <span className="text-[11px] text-muted-foreground">
+                        From {formatCurrency(cat.startingPrice)}
+                      </span>
+                    </div>
+                  </div>
+                  <ArrowRight className="w-3.5 h-3.5 text-muted-foreground" />
+                </Link>
+              ))}
             </CardContent>
           </Card>
         </div>

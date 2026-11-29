@@ -3,9 +3,11 @@ import { redirect } from "next/navigation";
 import { getSession } from "@/modules/auth/service";
 import { getProviderProfileByUserId } from "@/modules/providers/service";
 import { formatCurrency, formatDate } from "@/lib/utils";
+import { computeProviderReadiness } from "@/lib/dashboard-metrics";
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { InfoTooltip } from "@/components/ui/info-tooltip";
 import { ProviderHeader } from "@/components/provider/provider-header";
 import { JobActionButtons } from "@/components/provider/job-action-buttons";
 import {
@@ -16,6 +18,11 @@ import {
   Calendar,
   Layers,
   ArrowRight,
+  CheckCircle2,
+  Circle,
+  AlertTriangle,
+  FileCheck,
+  Inbox,
 } from "lucide-react";
 
 export const dynamic = "force-dynamic";
@@ -40,8 +47,24 @@ export default async function ProviderDashboardPage() {
   // Calculate gross provider earnings
   const totalSettledEarnings = provider.payouts.reduce((sum, p) => sum + p.netPayout, 0);
 
+  // Compute Partner Profile & KYC Completion Checklist via shared helper
+  const readiness = computeProviderReadiness({
+    verificationStatus: provider.verificationStatus,
+    kycDocumentsCount: provider.kycDocuments.length,
+    activeServicesCount: provider.services.length,
+    availabilitySlotsCount: provider.availabilitySlots.length,
+    hasPayoutDetails:
+      Boolean(provider.bankAccountNumber && provider.bankIfscCode) ||
+      Boolean(provider.upiId),
+    hasBioAndAddress:
+      Boolean(provider.bio && provider.bio.trim().length > 10) &&
+      Boolean(provider.currentAddress),
+  });
+  const readinessSteps = readiness.items;
+  const readinessPct = readiness.percentage;
+
   return (
-    <div className="container py-8 space-y-8">
+    <div className="container py-8 space-y-6">
       {/* Top Header & Live Availability Toggle */}
       <ProviderHeader
         name={provider.name}
@@ -55,12 +78,84 @@ export default async function ProviderDashboardPage() {
         totalReviews={provider.totalReviews}
       />
 
+      {/* Profile & KYC Readiness Checklist */}
+      <Card className="p-4 sm:p-5 bg-muted/20 space-y-3">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="space-y-1.5 flex-1">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-sm font-bold text-foreground">
+                Partner Profile & KYC Readiness: {readinessPct}%
+              </span>
+              {provider.verificationStatus === "VERIFIED" ? (
+                <Badge variant="success" className="text-[10px]">
+                  Verified & Live in Noida Search
+                </Badge>
+              ) : provider.verificationStatus === "REJECTED" ? (
+                <Badge variant="destructive" className="text-[10px]">
+                  Action Required: Re-submit KYC
+                </Badge>
+              ) : (
+                <Badge variant="warning" className="text-[10px]">
+                  Verification In Progress
+                </Badge>
+              )}
+            </div>
+            <div className="w-full max-w-md bg-muted rounded-full h-2 overflow-hidden">
+              <div
+                className="bg-primary h-2 rounded-full transition-all"
+                style={{ width: `${readinessPct}%` }}
+              />
+            </div>
+          </div>
+
+          <Link href="/provider/onboarding" className="shrink-0">
+            <Button variant="outline" size="sm" className="text-xs h-8 gap-1.5">
+              <FileCheck className="w-3.5 h-3.5 text-primary" />
+              <span>{readinessPct < 100 ? "Complete Setup" : "Manage KYC & Bank"}</span>
+            </Button>
+          </Link>
+        </div>
+
+        {provider.verificationStatus === "REJECTED" && provider.rejectionReason && (
+          <div className="p-3 rounded-lg bg-destructive/10 border border-destructive/20 text-xs text-destructive flex items-start gap-2">
+            <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
+            <span>
+              <strong>KYC Note:</strong> {provider.rejectionReason}
+            </span>
+          </div>
+        )}
+
+        <div className="flex flex-wrap items-center gap-2 text-xs pt-1">
+          {readinessSteps.map((step) => (
+            <Link
+              key={step.id}
+              href={step.href || "/provider/onboarding"}
+              className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border transition-colors ${
+                step.completed
+                  ? "bg-emerald-500/10 border-emerald-500/30 text-emerald-700 dark:text-emerald-300"
+                  : "bg-background border-border text-muted-foreground hover:border-primary/40 hover:text-foreground"
+              }`}
+            >
+              {step.completed ? (
+                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
+              ) : (
+                <Circle className="w-3.5 h-3.5" />
+              )}
+              <span>{step.label}</span>
+            </Link>
+          ))}
+        </div>
+      </Card>
+
       {/* Metrics Row */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        <Card className="p-5">
-          <span className="text-xs font-medium text-muted-foreground flex items-center gap-1.5">
-            <Briefcase className="w-4 h-4 text-primary" />
-            Total Completed Jobs
+        <Card className="p-4 sm:p-5">
+          <span className="text-xs font-medium text-muted-foreground flex items-center justify-between gap-1.5">
+            <span className="flex items-center gap-1.5">
+              <Briefcase className="w-4 h-4 text-primary" />
+              Total Completed Jobs
+            </span>
+            <InfoTooltip text="Lifetime completed visits verified across LocConnect Noida." />
           </span>
           <p className="text-2xl font-bold mt-2">{provider.totalCompletedJobs}</p>
           <span className="text-[11px] text-muted-foreground">
@@ -68,10 +163,13 @@ export default async function ProviderDashboardPage() {
           </span>
         </Card>
 
-        <Card className="p-5">
-          <span className="text-xs font-medium text-muted-foreground flex items-center gap-1.5">
-            <Star className="w-4 h-4 text-amber-500 fill-amber-500" />
-            Average Rating
+        <Card className="p-4 sm:p-5">
+          <span className="text-xs font-medium text-muted-foreground flex items-center justify-between gap-1.5">
+            <span className="flex items-center gap-1.5">
+              <Star className="w-4 h-4 text-amber-500 fill-amber-500" />
+              Average Rating
+            </span>
+            <InfoTooltip text="Weighted average rating submitted by verified customers." />
           </span>
           <p className="text-2xl font-bold mt-2">{provider.averageRating.toFixed(1)}</p>
           <span className="text-[11px] text-muted-foreground">
@@ -79,21 +177,27 @@ export default async function ProviderDashboardPage() {
           </span>
         </Card>
 
-        <Card className="p-5">
-          <span className="text-xs font-medium text-muted-foreground flex items-center gap-1.5">
-            <DollarSign className="w-4 h-4 text-emerald-600" />
-            Total Net Earnings
+        <Card className="p-4 sm:p-5">
+          <span className="text-xs font-medium text-muted-foreground flex items-center justify-between gap-1.5">
+            <span className="flex items-center gap-1.5">
+              <DollarSign className="w-4 h-4 text-emerald-600" />
+              Total Net Earnings
+            </span>
+            <InfoTooltip text="Net 85% payout deposited directly to your bank account after 15% platform fee." />
           </span>
           <p className="text-2xl font-bold mt-2 text-emerald-600">
-            {formatCurrency(totalSettledEarnings || 890)}
+            {formatCurrency(totalSettledEarnings)}
           </p>
           <span className="text-[11px] text-muted-foreground">After 15% platform commission</span>
         </Card>
 
-        <Card className="p-5">
-          <span className="text-xs font-medium text-muted-foreground flex items-center gap-1.5">
-            <MapPin className="w-4 h-4 text-blue-500" />
-            Service Area Coverage
+        <Card className="p-4 sm:p-5">
+          <span className="text-xs font-medium text-muted-foreground flex items-center justify-between gap-1.5">
+            <span className="flex items-center gap-1.5">
+              <MapPin className="w-4 h-4 text-blue-500" />
+              Service Area Coverage
+            </span>
+            <InfoTooltip text="Customers within this radius see your profile in search results." />
           </span>
           <p className="text-lg font-bold mt-2 truncate">Noida NCR</p>
           <span className="text-[11px] text-muted-foreground">
@@ -127,8 +231,28 @@ export default async function ProviderDashboardPage() {
             </div>
 
             {incomingRequests.length === 0 ? (
-              <Card className="p-6 text-center text-sm text-muted-foreground bg-muted/20 border-dashed">
-                No pending booking requests right now. When a customer in your {provider.serviceRadiusKm} km Noida radius books your service, it will appear here immediately.
+              <Card className="p-8 text-center space-y-3 bg-muted/20 border-dashed">
+                <div className="w-10 h-10 rounded-full bg-muted flex items-center justify-center mx-auto text-muted-foreground">
+                  <Inbox className="w-5 h-5" />
+                </div>
+                <div className="space-y-1">
+                  <p className="text-sm font-semibold text-foreground">No pending booking requests right now</p>
+                  <p className="text-xs text-muted-foreground max-w-md mx-auto">
+                    When a customer within {provider.serviceRadiusKm} km books your services, requests appear here with instant accept controls.
+                  </p>
+                </div>
+                <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
+                  <Link href="/provider/availability">
+                    <Button variant="outline" size="sm" className="text-xs h-8">
+                      Update Time Slots
+                    </Button>
+                  </Link>
+                  <Link href="/provider/services">
+                    <Button variant="outline" size="sm" className="text-xs h-8">
+                      Review Service Rates
+                    </Button>
+                  </Link>
+                </div>
               </Card>
             ) : (
               <div className="space-y-4">
@@ -192,8 +316,16 @@ export default async function ProviderDashboardPage() {
             </div>
 
             {activeJobs.length === 0 ? (
-              <Card className="p-6 text-center text-sm text-muted-foreground border-dashed">
-                No active jobs currently in progress. Accept incoming requests to schedule work.
+              <Card className="p-8 text-center space-y-3 border-dashed">
+                <p className="text-sm font-semibold text-foreground">No active jobs scheduled</p>
+                <p className="text-xs text-muted-foreground">
+                  Accept incoming requests or review historical bookings in your jobs log.
+                </p>
+                <Link href="/provider/jobs">
+                  <Button variant="outline" size="sm" className="text-xs h-8">
+                    Open Full Jobs Log
+                  </Button>
+                </Link>
               </Card>
             ) : (
               <div className="space-y-4">
@@ -201,7 +333,7 @@ export default async function ProviderDashboardPage() {
                   <Card key={job.id} className="p-5 border-l-4 border-l-primary">
                     <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                       <div>
-                        <div className="flex items-center gap-2">
+                        <div className="flex flex-wrap items-center gap-2">
                           <span className="font-mono text-xs text-muted-foreground">
                             {job.bookingNumber}
                           </span>
@@ -223,7 +355,7 @@ export default async function ProviderDashboardPage() {
                         )}
                       </div>
 
-                      <div className="text-right sm:border-l sm:pl-5 space-y-2 shrink-0">
+                      <div className="text-left sm:text-right sm:border-l sm:pl-5 space-y-2 shrink-0">
                         <div>
                           <span className="text-xs text-muted-foreground block">Customer Price</span>
                           <span className="font-bold text-foreground">
@@ -243,11 +375,17 @@ export default async function ProviderDashboardPage() {
         {/* Sidebar: Services, Availability & Payout Summary */}
         <div className="space-y-6">
           {/* Quick Shortcuts */}
-          <Card className="p-4 bg-muted/20 space-y-2">
+          <Card className="p-4 bg-muted/20 space-y-2.5">
             <h3 className="font-bold text-xs uppercase tracking-wider text-muted-foreground">
               Partner Tools
             </h3>
             <div className="grid grid-cols-2 gap-2">
+              <Link href="/provider/jobs">
+                <Button variant="outline" size="sm" className="w-full text-xs h-9 justify-start gap-1.5">
+                  <Briefcase className="w-3.5 h-3.5 text-primary" />
+                  <span>Jobs Log</span>
+                </Button>
+              </Link>
               <Link href="/provider/availability">
                 <Button variant="outline" size="sm" className="w-full text-xs h-9 justify-start gap-1.5">
                   <Calendar className="w-3.5 h-3.5 text-primary" />
@@ -266,9 +404,15 @@ export default async function ProviderDashboardPage() {
                   <span>Payouts</span>
                 </Button>
               </Link>
-              <Link href="/provider/onboarding">
+              <Link href="/provider/reviews">
                 <Button variant="outline" size="sm" className="w-full text-xs h-9 justify-start gap-1.5">
                   <Star className="w-3.5 h-3.5 text-amber-500" />
+                  <span>Reviews</span>
+                </Button>
+              </Link>
+              <Link href="/provider/onboarding">
+                <Button variant="outline" size="sm" className="w-full text-xs h-9 justify-start gap-1.5">
+                  <FileCheck className="w-3.5 h-3.5 text-blue-600" />
                   <span>KYC Profile</span>
                 </Button>
               </Link>
@@ -290,17 +434,28 @@ export default async function ProviderDashboardPage() {
               <CardDescription>Catalog services active on your profile</CardDescription>
             </CardHeader>
             <CardContent className="space-y-2 text-xs">
-              {provider.services.map((ps) => (
-                <div
-                  key={ps.id}
-                  className="flex items-center justify-between p-2.5 rounded-lg border bg-muted/20"
-                >
-                  <span className="font-medium text-foreground">{ps.name}</span>
-                  <span className="font-bold text-emerald-600">
-                    {formatCurrency(ps.customPrice || ps.basePrice)}
-                  </span>
+              {provider.services.length === 0 ? (
+                <div className="p-4 text-center border border-dashed rounded-lg space-y-2">
+                  <p className="text-muted-foreground">No services enabled yet.</p>
+                  <Link href="/provider/services">
+                    <Button size="sm" variant="outline" className="text-xs h-7">
+                      Select Services
+                    </Button>
+                  </Link>
                 </div>
-              ))}
+              ) : (
+                provider.services.map((ps) => (
+                  <div
+                    key={ps.id}
+                    className="flex items-center justify-between p-2.5 rounded-lg border bg-muted/20"
+                  >
+                    <span className="font-medium text-foreground">{ps.name}</span>
+                    <span className="font-bold text-emerald-600">
+                      {formatCurrency(ps.customPrice || ps.basePrice)}
+                    </span>
+                  </div>
+                ))
+              )}
             </CardContent>
           </Card>
 

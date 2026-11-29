@@ -51,19 +51,19 @@ export function UsersDirectory({ users }: UsersDirectoryProps) {
               {user.role}
             </Badge>
           </div>
-          <p className="text-xs text-muted-foreground flex items-center gap-3 mt-1 font-mono">
+          <p className="text-xs text-muted-foreground flex flex-wrap items-center gap-x-3 gap-y-1 mt-1 font-mono">
             <span className="flex items-center gap-1">
               <Phone className="w-3 h-3 text-primary" />
               {user.phone}
             </span>
-            {user.email && <span>• {user.email}</span>}
+            {user.email && <span className="truncate max-w-full">• {user.email}</span>}
           </p>
         </div>
       </div>
 
-      <div className="flex items-center gap-6 text-xs text-right sm:border-l sm:pl-6 shrink-0">
+      <div className="flex flex-wrap items-center gap-4 sm:gap-6 text-xs text-left sm:text-right sm:border-l sm:pl-6 shrink-0">
         <div>
-          <span className="text-[11px] text-muted-foreground block flex items-center justify-end gap-1">
+          <span className="text-[11px] text-muted-foreground flex items-center sm:justify-end gap-1">
             <ShoppingBag className="w-3 h-3 text-primary" />
             Bookings
           </span>
@@ -102,7 +102,7 @@ export function UsersDirectory({ users }: UsersDirectoryProps) {
       </div>
 
       <Tabs defaultValue="all" className="space-y-4">
-        <TabsList className="grid grid-cols-4 h-auto p-1 max-w-md">
+        <TabsList className="grid grid-cols-2 sm:grid-cols-4 h-auto p-1 gap-1 w-full max-w-lg">
           <TabsTrigger value="all" className="text-xs py-1.5">
             All ({filteredUsers.length})
           </TabsTrigger>
