@@ -1,64 +1,100 @@
-import { test, expect } from '@playwright/test';
+import { test, expect } from "@playwright/test";
 
-test.describe('Customer Discovery & Booking Journey', () => {
-  test('should display home page with Noida hero and category listings', async ({ page }) => {
-    await page.goto('/');
+const MOCK_CUSTOMER_COOKIE = {
+  name: "loc_connect_session",
+  value: JSON.stringify({
+    id: "user_customer_rohit",
+    authId: "auth-customer-001",
+    phone: "+919811122233",
+    email: "rohit.mehta@example.com",
+    role: "CUSTOMER",
+    name: "Rohit Mehta",
+    avatarUrl: null,
+  }),
+  domain: "localhost",
+  path: "/",
+};
 
-    // Check header and hero title
+test.describe("Customer Discovery, Checkout & Booking Journey", () => {
+  test("displays homepage hero, search autocomplete, and categories", async ({ page }) => {
+    await page.goto("/");
+
     await expect(page).toHaveTitle(/LocConnect/i);
-    await expect(page.getByRole('heading', { level: 1 })).toContainText(/Noida/i);
+    await expect(page.getByRole("heading", { level: 1 })).toContainText(/doorstep/i);
+    await expect(page.getByText("Plumbing Services").first()).toBeVisible();
+    await expect(page.getByText("Electrical Services").first()).toBeVisible();
 
-    // Verify category cards are visible
-    await expect(page.getByText('Plumber')).toBeVisible();
-    await expect(page.getByText('Electrician')).toBeVisible();
-    await expect(page.getByText('Cleaner')).toBeVisible();
+    const searchInput = page.getByLabel(/Search home services/i);
+    await searchInput.fill("ceiling");
+    await expect(page.getByText(/Ceiling & Exhaust Fan/i).first()).toBeVisible();
   });
 
-  test('should navigate to category search page and display verified providers', async ({ page }) => {
-    await page.goto('/services/plumber/noida');
+  test("browses /services directory with filters and search", async ({ page }) => {
+    await page.goto("/services");
 
-    // Page title and category heading
-    await expect(page.getByRole('heading', { level: 1 })).toContainText(/Plumber/i);
-
-    // Provider listing check (e.g., Ramesh Verma)
-    const providerCard = page.getByText(/Ramesh Verma/i).first();
-    await expect(providerCard).toBeVisible();
-
-    // Verify verified badge
-    await expect(page.getByText(/Verified/i).first()).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1 })).toContainText(/All Home Services/i);
+    await page.getByLabel(/Search services/i).fill("tap");
+    await expect(page.getByRole("heading", { name: /Tap & Shower Repair/i })).toBeVisible();
   });
 
-  test('should navigate to provider profile and view services', async ({ page }) => {
-    // Navigate to Ramesh Verma's profile
-    await page.goto('/providers/prov_ramesh_verma');
+  test("navigates to category search page and provider profile", async ({ page }) => {
+    await page.goto("/services/plumber/noida");
 
-    await expect(page.getByRole('heading', { level: 1 })).toContainText(/Ramesh Verma/i);
-    await expect(page.getByText(/Master Plumber/i)).toBeVisible();
-    await expect(page.getByText(/Sector 18, Noida/i)).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1 })).toContainText(/Plumbing Services/i);
+    await expect(page.getByText(/Ramesh Verma/i).first()).toBeVisible();
 
-    // Check service offerings and book action
-    const bookButton = page.getByRole('link', { name: /Book/i }).first();
-    await expect(bookButton).toBeVisible();
+    await page.goto("/providers/p2");
+    await expect(page.getByRole("heading", { level: 1 })).toContainText(/Suresh Sharma/i);
+    await expect(page.getByRole("button", { name: /Save/i })).toBeVisible();
   });
 
-  test('should render checkout page for a selected service', async ({ page }) => {
-    await page.goto('/checkout/srv_tap_repair');
+  test("validates checkout form, shows saved address pills, and calculates fees", async ({
+    page,
+  }) => {
+    await page.context().addCookies([MOCK_CUSTOMER_COOKIE]);
+    await page.goto("/checkout/cat_plumbing_s_0");
 
-    await expect(page.getByRole('heading', { level: 1 })).toContainText(/Checkout/i);
-    await expect(page.getByText(/Tap Repair & Installation/i)).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1 })).toContainText(/Confirm & Book Service/i);
+    await expect(page.getByRole("heading", { name: /Tap & Shower Repair/i })).toBeVisible();
+    await expect(page.getByText(/Platform Convenience Fee/i)).toBeVisible();
+    await expect(page.getByText(/Quick-Fill Saved Address/i)).toBeVisible();
 
-    // Verify financial breakdown is present
-    await expect(page.getByText(/Platform Fee/i)).toBeVisible();
-    await expect(page.getByText(/GST/i)).toBeVisible();
+    await page.getByLabel(/House \/ Flat No/i).fill("");
+    await page.getByRole("button", { name: /Confirm & Book Now/i }).click();
+    await expect(
+      page.getByRole("alert").first()
+    ).toContainText(/Please provide complete flat\/house number/i);
   });
 
-  test('should view booking status tracker and chat component', async ({ page }) => {
-    await page.goto('/bookings/bk_demo_completed_01');
+  test("opens confirmation dialog on booking cancel and supports issue reporting", async ({
+    page,
+  }) => {
+    await page.context().addCookies([MOCK_CUSTOMER_COOKIE]);
+    await page.goto("/bookings/bk_seed_001");
 
-    await expect(page.getByText(/Booking Details/i)).toBeVisible();
-    await expect(page.getByText(/bk_demo_completed_01/i)).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1 })).toContainText(/Booking #BK-/i);
+    await page.getByRole("button", { name: /Cancel Booking/i }).click();
+    await expect(page.getByRole("alertdialog")).toBeVisible();
+    await page.getByRole("button", { name: /Keep Booking/i }).click();
+    await expect(page.getByRole("alertdialog")).toHaveCount(0);
 
-    // Verify messaging / chat is available
-    await expect(page.getByText(/Direct Message/i)).toBeVisible();
+    await page.getByRole("button", { name: /Report an Issue/i }).click();
+    await expect(page.getByRole("dialog")).toBeVisible();
+  });
+
+  test("renders customer dashboard KPIs and mobile drawer cleanly on 390px viewport", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.context().addCookies([MOCK_CUSTOMER_COOKIE]);
+    await page.goto("/account");
+
+    await expect(page.getByRole("heading", { level: 1 })).toContainText(/Welcome back, Rohit/i);
+    await expect(page.getByText(/Account Readiness:/i)).toBeVisible();
+
+    const hasHorizontalOverflow = await page.evaluate(
+      () => document.documentElement.scrollWidth > window.innerWidth + 1
+    );
+    expect(hasHorizontalOverflow).toBe(false);
   });
 });

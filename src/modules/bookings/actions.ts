@@ -4,7 +4,13 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { PaymentMethod } from "@prisma/client";
 import { getSession, verifyOtpAndAuthenticate } from "@/modules/auth/service";
-import { createBooking, cancelBooking } from "./service";
+import {
+  createBooking,
+  cancelBooking,
+  getBookingById,
+  canUserAccessBooking,
+} from "./service";
+import { isMockMode } from "@/lib/prisma";
 import { createPaymentOrder, markPaymentSuccess } from "@/modules/payments/service";
 import { CheckoutBookingSchema, extractFieldErrors } from "./validation";
 
@@ -239,6 +245,16 @@ export async function cancelBookingWithFeedbackAction(formData: FormData): Promi
 
   if (!bookingId) {
     return { success: false, error: "Booking ID is required." };
+  }
+
+  if (!isMockMode) {
+    const existing = await getBookingById(bookingId);
+    if (!existing) {
+      return { success: false, error: "Booking not found." };
+    }
+    if (!canUserAccessBooking(existing, session)) {
+      return { success: false, error: "Unauthorized: You do not own this booking." };
+    }
   }
 
   const res = await cancelBooking(

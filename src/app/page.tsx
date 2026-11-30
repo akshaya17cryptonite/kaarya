@@ -69,7 +69,7 @@ async function getHomePageData(): Promise<{
     iconName: c.icon,
     imageUrl: c.image,
     services: c.popularServices.slice(0, 4).map((name, i) => ({
-      id: `${c.id}_${i}`,
+      id: `${c.id}_s_${i}`,
       name,
       basePrice: c.startingPrice + i * 150,
     })),

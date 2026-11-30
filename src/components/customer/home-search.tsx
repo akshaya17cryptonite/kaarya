@@ -2,6 +2,7 @@
 
 import { useState, useRef, useEffect } from "react";
 import { useRouter } from "next/navigation";
+import { siteConfig } from "@/config/site";
 import { Search, X, Wrench, Zap, Sparkles, ArrowRight, CornerDownLeft } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
@@ -16,163 +17,29 @@ interface SearchableItem {
 }
 
 const SEARCH_ITEMS: SearchableItem[] = [
-  // Categories
-  {
-    id: "cat_plumber",
-    title: "Plumbers & Pipe Services",
-    categoryName: "Plumbing",
-    categorySlug: "plumber",
-    type: "category",
-    startingPrice: 199,
-    url: "/services/plumber/noida",
-  },
-  {
-    id: "cat_electrician",
-    title: "Electricians & Wiring Services",
-    categoryName: "Electrical",
-    categorySlug: "electrician",
-    type: "category",
-    startingPrice: 149,
-    url: "/services/electrician/noida",
-  },
-  {
-    id: "cat_cleaner",
-    title: "Deep Home Cleaning & Sanitization",
-    categoryName: "Cleaning",
-    categorySlug: "cleaner",
-    type: "category",
-    startingPrice: 499,
-    url: "/services/cleaner/noida",
-  },
-  // Plumbing Services
-  {
-    id: "srv_tap_repair",
-    title: "Tap & Shower Repair / Installation",
-    categoryName: "Plumbing",
-    categorySlug: "plumber",
-    type: "service",
-    startingPrice: 199,
-    url: "/checkout/srv_tap_repair",
-  },
-  {
-    id: "srv_leakage",
-    title: "Pipe Leakage Detection & Repair",
-    categoryName: "Plumbing",
-    categorySlug: "plumber",
-    type: "service",
-    startingPrice: 349,
-    url: "/checkout/srv_leakage",
-  },
-  {
-    id: "srv_toilet_fitting",
-    title: "Toilet, Cistern & Sanitary Fitting",
-    categoryName: "Plumbing",
-    categorySlug: "plumber",
-    type: "service",
-    startingPrice: 499,
-    url: "/checkout/srv_toilet_fitting",
-  },
-  {
-    id: "srv_water_tank",
-    title: "Water Tank Deep Cleaning",
-    categoryName: "Plumbing",
-    categorySlug: "plumber",
-    type: "service",
-    startingPrice: 799,
-    url: "/checkout/srv_water_tank",
-  },
-  {
-    id: "srv_geyser",
-    title: "Geyser Installation & Servicing",
-    categoryName: "Plumbing",
-    categorySlug: "plumber",
-    type: "service",
-    startingPrice: 599,
-    url: "/checkout/srv_geyser",
-  },
-  // Electrical Services
-  {
-    id: "srv_fan",
-    title: "Ceiling & Exhaust Fan Repair / Fitting",
-    categoryName: "Electrical",
-    categorySlug: "electrician",
-    type: "service",
-    startingPrice: 149,
-    url: "/checkout/srv_fan",
-  },
-  {
-    id: "srv_switchboard",
-    title: "Switchboard & Socket Replacement",
-    categoryName: "Electrical",
-    categorySlug: "electrician",
-    type: "service",
-    startingPrice: 249,
-    url: "/checkout/srv_switchboard",
-  },
-  {
-    id: "srv_mcb",
-    title: "MCB Fuse Repair & Short Circuit Fix",
-    categoryName: "Electrical",
-    categorySlug: "electrician",
-    type: "service",
-    startingPrice: 399,
-    url: "/checkout/srv_mcb",
-  },
-  {
-    id: "srv_inverter",
-    title: "House Inverter Wiring & Battery Setup",
-    categoryName: "Electrical",
-    categorySlug: "electrician",
-    type: "service",
-    startingPrice: 699,
-    url: "/checkout/srv_inverter",
-  },
-  {
-    id: "srv_lighting",
-    title: "Chandelier & Decorative Light Fitting",
-    categoryName: "Electrical",
-    categorySlug: "electrician",
-    type: "service",
-    startingPrice: 349,
-    url: "/checkout/srv_lighting",
-  },
-  // Cleaning Services
-  {
-    id: "srv_full_home",
-    title: "Complete Home Deep Cleaning (1-4 BHK)",
-    categoryName: "Cleaning",
-    categorySlug: "cleaner",
-    type: "service",
-    startingPrice: 1499,
-    url: "/checkout/srv_full_home",
-  },
-  {
-    id: "srv_bathroom_clean",
-    title: "Intensive Bathroom Cleaning & Descaling",
-    categoryName: "Cleaning",
-    categorySlug: "cleaner",
-    type: "service",
-    startingPrice: 499,
-    url: "/checkout/srv_bathroom_clean",
-  },
-  {
-    id: "srv_kitchen_clean",
-    title: "Modular Kitchen Degreasing & Cleaning",
-    categoryName: "Cleaning",
-    categorySlug: "cleaner",
-    type: "service",
-    startingPrice: 899,
-    url: "/checkout/srv_kitchen_clean",
-  },
-  {
-    id: "srv_sofa_clean",
-    title: "Sofa, Carpet & Mattress Shampooing",
-    categoryName: "Cleaning",
-    categorySlug: "cleaner",
-    type: "service",
-    startingPrice: 699,
-    url: "/checkout/srv_sofa_clean",
-  },
+  ...siteConfig.categories.map((cat) => ({
+    id: cat.id,
+    title: cat.name,
+    categoryName: cat.name,
+    categorySlug: cat.slug,
+    type: "category" as const,
+    startingPrice: cat.startingPrice,
+    url: `/services/${cat.slug}/${siteConfig.defaultCity.slug}`,
+  })),
+  ...siteConfig.categories.flatMap((cat) =>
+    cat.popularServices.map((serviceName, index) => {
+      const serviceId = `${cat.id}_s_${index}`;
+      return {
+        id: serviceId,
+        title: serviceName,
+        categoryName: cat.name,
+        categorySlug: cat.slug,
+        type: "service" as const,
+        startingPrice: cat.startingPrice + index * 150,
+        url: `/checkout/${serviceId}`,
+      };
+    })
+  ),
 ];
 
 export function HomeSearch() {

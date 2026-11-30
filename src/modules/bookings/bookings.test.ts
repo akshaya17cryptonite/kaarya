@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { generateBookingNumber } from "./service";
+import { generateBookingNumber, canUserAccessBooking } from "./service";
 import { verifyRazorpaySignature } from "@/modules/payments/service";
 import { calculateMarketplaceSplit } from "@/modules/payments";
 import { CheckoutBookingSchema, extractFieldErrors } from "./validation";
@@ -81,6 +81,24 @@ describe("Customer Booking Flow Unit Tests", () => {
         expect(errors.streetAddress).toBeDefined();
         expect(errors.postalCode).toBeDefined();
       }
+    });
+  });
+
+  describe("Booking Ownership Access Control", () => {
+    const sampleBooking = {
+      customerId: "cust_01",
+      provider: { userId: "prov_user_01" },
+    };
+
+    it("permits owning customer, assigned partner, and admin", () => {
+      expect(canUserAccessBooking(sampleBooking, { id: "cust_01", role: "CUSTOMER" })).toBe(true);
+      expect(canUserAccessBooking(sampleBooking, { id: "prov_user_01", role: "PROVIDER" })).toBe(true);
+      expect(canUserAccessBooking(sampleBooking, { id: "admin_01", role: "ADMIN" })).toBe(true);
+    });
+
+    it("denies unrelated customers and providers", () => {
+      expect(canUserAccessBooking(sampleBooking, { id: "other_cust", role: "CUSTOMER" })).toBe(false);
+      expect(canUserAccessBooking(sampleBooking, { id: "other_prov", role: "PROVIDER" })).toBe(false);
     });
   });
 });

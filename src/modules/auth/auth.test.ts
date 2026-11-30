@@ -2,6 +2,8 @@ import { describe, it, expect } from "vitest";
 import {
   normalizePhoneNumber,
   isAuthorizedForPath,
+  isSafeRedirectPath,
+  sanitizePublicSignupRole,
   MOCK_OTP_CODE,
 } from "./service";
 
@@ -43,10 +45,26 @@ describe("Auth Module Unit Tests", () => {
     });
   });
 
-  describe("Mock OTP Configuration", () => {
+  describe("Mock OTP & Security Guards", () => {
     it("uses standard 6-digit mock OTP code", () => {
       expect(MOCK_OTP_CODE).toBe("123456");
       expect(MOCK_OTP_CODE).toHaveLength(6);
+    });
+
+    it("blocks open-redirect payloads outside internal app routes", () => {
+      expect(isSafeRedirectPath("/account")).toBe(true);
+      expect(isSafeRedirectPath("/checkout/cat_plumbing_s_0?providerId=p1")).toBe(true);
+      expect(isSafeRedirectPath("//evil.example.com")).toBe(false);
+      expect(isSafeRedirectPath("https://evil.example.com")).toBe(false);
+      expect(isSafeRedirectPath("/\\evil")).toBe(false);
+      expect(isSafeRedirectPath("")).toBe(false);
+    });
+
+    it("prevents privilege escalation to ADMIN via public signup role sanitizer", () => {
+      expect(sanitizePublicSignupRole("ADMIN")).toBe("CUSTOMER");
+      expect(sanitizePublicSignupRole("PROVIDER")).toBe("PROVIDER");
+      expect(sanitizePublicSignupRole("CUSTOMER")).toBe("CUSTOMER");
+      expect(sanitizePublicSignupRole("SUPERUSER")).toBe("CUSTOMER");
     });
   });
 });

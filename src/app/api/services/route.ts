@@ -6,8 +6,8 @@ export const dynamic = "force-dynamic";
 export async function GET(request: Request) {
   try {
     const { searchParams } = new URL(request.url);
-    const categoryFilter = searchParams.get("category")?.toLowerCase();
-    const query = searchParams.get("q")?.toLowerCase();
+    const categoryFilter = searchParams.get("category")?.trim().toLowerCase().slice(0, 60);
+    const query = searchParams.get("q")?.trim().toLowerCase().slice(0, 100);
 
     const categories = await getAllCategories();
 
@@ -29,7 +29,10 @@ export async function GET(request: Request) {
           s.description.toLowerCase().includes(query) ||
           s.categoryName.toLowerCase().includes(query)
       );
-      return NextResponse.json({ success: true, count: filtered.length, services: filtered }, { status: 200 });
+      return NextResponse.json(
+        { success: true, count: filtered.length, services: filtered },
+        { status: 200 }
+      );
     }
 
     return NextResponse.json({ success: true, categories }, { status: 200 });

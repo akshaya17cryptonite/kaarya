@@ -243,9 +243,11 @@ export async function getBookingById(bookingId: string) {
     },
     provider: {
       id: "p1",
+      userId: "u_p1",
       averageRating: 4.8,
       totalReviews: 42,
       user: {
+        id: "u_p1",
         phone: "+91 98101 11222",
         profile: {
           name: "Ramesh Verma",
@@ -312,6 +314,22 @@ export async function getBookingById(bookingId: string) {
   }
 
   return fallbackBooking;
+}
+
+/**
+ * Verifies whether a session user owns or is assigned to a booking (or is ADMIN).
+ */
+export function canUserAccessBooking(
+  booking: {
+    customerId: string;
+    provider?: { userId?: string | null; user?: { id?: string | null } } | null;
+  },
+  session: { id: string; role: string }
+): boolean {
+  if (session.role === "ADMIN") return true;
+  if (booking.customerId === session.id) return true;
+  const providerUserId = booking.provider?.userId ?? booking.provider?.user?.id;
+  return Boolean(providerUserId && providerUserId === session.id);
 }
 
 /**

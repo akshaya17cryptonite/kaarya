@@ -13,8 +13,10 @@ import {
   resetPasswordWithToken,
   AUTH_COOKIE_NAME,
   SessionUser,
+  isSafeRedirectPath,
+  sanitizePublicSignupRole,
 } from "./service";
-import { prisma } from "@/lib/prisma";
+import { prisma, isMockMode } from "@/lib/prisma";
 import { cookies } from "next/headers";
 
 /**
@@ -36,7 +38,7 @@ export async function sendOtpAction(formData: FormData) {
 export async function verifyOtpAction(formData: FormData) {
   const phone = formData.get("phone") as string;
   const otp = formData.get("otp") as string;
-  const role = (formData.get("role") as UserRole) || "CUSTOMER";
+  const role = sanitizePublicSignupRole(formData.get("role"));
   const name = (formData.get("name") as string) || undefined;
   const redirectTo = (formData.get("redirectTo") as string) || undefined;
 
@@ -58,9 +60,9 @@ export async function verifyOtpAction(formData: FormData) {
 
   revalidatePath("/", "layout");
 
-  // Determine redirection path based on role or explicit redirectTo param
+  // Determine redirection path based on role or safe redirectTo param
   let destination = "/";
-  if (redirectTo && redirectTo.startsWith("/")) {
+  if (isSafeRedirectPath(redirectTo)) {
     destination = redirectTo;
   } else if (result.user.role === "ADMIN") {
     destination = "/admin";
@@ -82,17 +84,38 @@ export async function loginWithMockAccountAction(targetRole: UserRole) {
     targetPhone = "+919999900000"; // Admin
   }
 
-  const user = await prisma.user.findUnique({
-    where: { phone: targetPhone },
-    include: { profile: true },
-  });
+  let user: {
+    id: string;
+    authId: string;
+    phone: string;
+    email: string | null;
+    role: UserRole;
+    profile: { name: string; avatarUrl: string | null } | null;
+  } | null = null;
+
+  if (!isMockMode) {
+    try {
+      user = await prisma.user.findUnique({
+        where: { phone: targetPhone },
+        include: { profile: true },
+      });
+    } catch (err) {
+      console.warn("DB lookup in loginWithMockAccountAction failed:", (err as Error).message);
+    }
+  }
 
   if (!user) {
-    // If not seeded yet, authenticate directly
+    // Fallback to mock OTP session cleanly
     await verifyOtpAndAuthenticate({
       phone: targetPhone,
       otp: "123456",
       role: targetRole,
+      name:
+        targetRole === "ADMIN"
+          ? "LocConnect Admin"
+          : targetRole === "PROVIDER"
+          ? "Ramesh Verma"
+          : "Rohit Mehta",
     });
   } else {
     const sessionUser: SessionUser = {
@@ -143,7 +166,7 @@ export async function registerWithPasswordAction(formData: FormData) {
   const phone = (formData.get("phone") as string)?.trim();
   const email = (formData.get("email") as string)?.trim();
   const password = formData.get("password") as string;
-  const role = (formData.get("role") as UserRole) || "CUSTOMER";
+  const role = sanitizePublicSignupRole(formData.get("role"));
   const redirectTo = (formData.get("redirectTo") as string) || "";
 
   const result = await registerWithPassword({
@@ -163,12 +186,10 @@ export async function registerWithPasswordAction(formData: FormData) {
 
   revalidatePath("/", "layout");
 
-  if (redirectTo && redirectTo.startsWith("/")) {
+  if (isSafeRedirectPath(redirectTo)) {
     redirect(redirectTo);
   } else if (result.user.role === "PROVIDER") {
     redirect("/provider");
-  } else if (result.user.role === "ADMIN") {
-    redirect("/admin");
   } else {
     redirect("/account");
   }
@@ -181,7 +202,7 @@ export async function loginWithPasswordAction(formData: FormData) {
   const identifier = (formData.get("identifier") as string)?.trim();
   const password = formData.get("password") as string;
   const redirectTo = (formData.get("redirectTo") as string) || "";
-  const role = (formData.get("role") as string) || "CUSTOMER";
+  const role = sanitizePublicSignupRole(formData.get("role"));
 
   const result = await loginWithPassword({
     identifier,
@@ -197,7 +218,7 @@ export async function loginWithPasswordAction(formData: FormData) {
 
   revalidatePath("/", "layout");
 
-  if (redirectTo && redirectTo.startsWith("/")) {
+  if (isSafeRedirectPath(redirectTo)) {
     redirect(redirectTo);
   } else if (result.user.role === "PROVIDER") {
     redirect("/provider");

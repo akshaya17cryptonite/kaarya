@@ -29,12 +29,10 @@ export async function middleware(request: NextRequest) {
 
     // 3. Enforce Role-Based Access Control
     if (!isAuthorizedForPath(user.role, pathname)) {
-      if (pathname.startsWith("/admin")) {
-        return NextResponse.redirect(new URL("/", request.url));
-      }
       if (pathname.startsWith("/provider") && user.role === "CUSTOMER") {
         return NextResponse.redirect(new URL("/login?role=PROVIDER", request.url));
       }
+      return NextResponse.redirect(new URL("/", request.url));
     }
 
     return NextResponse.next();

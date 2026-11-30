@@ -49,3 +49,18 @@ export function isAuthorizedForPath(role: UserRole, pathname: string): boolean {
   }
   return true;
 }
+
+/**
+ * Prevents open-redirect attacks by allowing only single-slash internal paths.
+ */
+export function isSafeRedirectPath(url?: string | null): url is string {
+  if (!url) return false;
+  return url.startsWith("/") && !url.startsWith("//") && !url.includes("\\");
+}
+
+/**
+ * Restricts self-service registration/OTP onboarding strictly to non-admin roles.
+ */
+export function sanitizePublicSignupRole(role?: unknown): "CUSTOMER" | "PROVIDER" {
+  return role === "PROVIDER" ? "PROVIDER" : "CUSTOMER";
+}
