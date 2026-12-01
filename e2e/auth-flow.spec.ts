@@ -34,4 +34,11 @@ test.describe("Authentication & Access Control Journey", () => {
     await page.goto("/admin");
     await expect(page).toHaveURL(/\/login\?redirectTo=%2Fadmin/);
   });
+
+  test("returns healthy status from /api/health endpoint", async ({ request }) => {
+    const res = await request.get("/api/health");
+    expect(res.ok()).toBe(true);
+    const data = await res.json();
+    expect(data.status).toBe("ok");
+  });
 });

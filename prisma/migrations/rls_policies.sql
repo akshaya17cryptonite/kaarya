@@ -18,6 +18,8 @@ ALTER TABLE "reviews" ENABLE ROW LEVEL SECURITY;
 ALTER TABLE "messages" ENABLE ROW LEVEL SECURITY;
 ALTER TABLE "notifications" ENABLE ROW LEVEL SECURITY;
 ALTER TABLE "kyc_documents" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "favorite_providers" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "support_tickets" ENABLE ROW LEVEL SECURITY;
 
 -- Helper to check if current request is from an admin
 CREATE OR REPLACE FUNCTION is_admin()
@@ -225,3 +227,32 @@ CREATE POLICY "Users can view and update their own notifications" ON "notificati
   FOR ALL USING (
     user_id IN (SELECT id FROM "users" WHERE auth_id = auth.uid()::text)
   );
+
+-- -----------------------------------------------------------------------------
+-- 11. FAVORITE PROVIDERS
+-- -----------------------------------------------------------------------------
+DROP POLICY IF EXISTS "Users can manage their own favorite providers" ON "favorite_providers";
+CREATE POLICY "Users can manage their own favorite providers" ON "favorite_providers"
+  FOR ALL USING (
+    user_id IN (SELECT id FROM "users" WHERE auth_id = auth.uid()::text)
+  );
+
+-- -----------------------------------------------------------------------------
+-- 12. SUPPORT TICKETS
+-- -----------------------------------------------------------------------------
+DROP POLICY IF EXISTS "Users and admins can view support tickets" ON "support_tickets";
+CREATE POLICY "Users and admins can view support tickets" ON "support_tickets"
+  FOR SELECT USING (
+    user_id IN (SELECT id FROM "users" WHERE auth_id = auth.uid()::text)
+    OR is_admin()
+  );
+
+DROP POLICY IF EXISTS "Users can create their own support tickets" ON "support_tickets";
+CREATE POLICY "Users can create their own support tickets" ON "support_tickets"
+  FOR INSERT WITH CHECK (
+    user_id IN (SELECT id FROM "users" WHERE auth_id = auth.uid()::text)
+  );
+
+DROP POLICY IF EXISTS "Admins can update support tickets" ON "support_tickets";
+CREATE POLICY "Admins can update support tickets" ON "support_tickets"
+  FOR UPDATE USING (is_admin());
